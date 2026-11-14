@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Tonight's Solar System</title>
+<meta name="description" content="Fly through the solar system as it is right now: real positions, true scale, real eclipses, and music tuned to each world's orbit.">
+<meta name="theme-color" content="#04060c">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tonight's Solar System">
+<meta property="og:description" content="Fly through the solar system as it is right now: real positions, true scale, real eclipses, and music tuned to each world's orbit.">
+<meta property="og:url" content="https://paperhurts.dev/orrery/">
+<meta property="og:image" content="https://paperhurts.dev/orrery/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304060c'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='8' fill='none' stroke='%23ece6d6' stroke-width='3' transform='rotate(-18 32 32)'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23f4a04e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;1,400;1,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Iosevka+Charon+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Star-atlas plate: the sky runs full bleed, almanac type sits in the margins.
+     One dark world by choice, so no light theme. */
+  --sky:#04060c;
+  --ink:#ece6d6;
+  --dim:#9aa2b4;
+  --rule:rgba(236,230,214,.18);
+  --teal:#62d6c8;
+  --ember:#f4a04e;
+  --display:"Crimson Pro","Charter","Iowan Old Style",Georgia,serif;
+  --mono:"Iosevka Charon Mono","Iosevka",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--sky);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font-family:var(--mono);font-size:12px;line-height:1.45;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:var(--sky)}
+.scrim{position:fixed;left:0;right:0;pointer-events:none}
+.scrim.top{top:0;height:230px;background:linear-gradient(rgba(4,6,12,.78),rgba(4,6,12,0))}
+.scrim.bot{bottom:0;height:210px;background:linear-gradient(rgba(4,6,12,0),rgba(4,6,12,.86))}
+
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.label{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;padding:12px 12px 12px 0;margin:-18px 0 0 -5px;
+  pointer-events:auto;cursor:pointer;background:none;border:0;color:var(--ink);
+  font-family:var(--display);font-style:italic;font-size:15px;line-height:1;white-space:nowrap;
+  text-shadow:0 0 5px var(--sky),0 0 2px var(--sky);will-change:transform}
+.label i{width:10px;height:10px;border:1px solid var(--ink);border-radius:50%;opacity:.75;flex:none}
+.label.moon{font-size:13px;color:var(--dim)}
+.label.moon i{width:7px;height:7px;margin:0 1.5px}
+.label small{font-family:var(--mono);font-style:normal;font-size:10px;letter-spacing:.04em;color:var(--dim);margin-left:1px}
+.label[hidden]{display:none}
+
+#plate{position:fixed;top:0;left:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 0 calc(env(safe-area-inset-left) + 16px);
+  max-width:min(74vw,430px);pointer-events:none;text-shadow:0 0 8px var(--sky)}
+.kicker{margin:0;color:var(--teal);letter-spacing:.14em;text-transform:uppercase;font-size:10.5px}
+#name{margin:2px 0 4px;font-family:var(--display);font-style:italic;font-weight:500;font-size:clamp(36px,10.5vw,54px);line-height:.98;letter-spacing:-.01em;text-wrap:balance}
+#fact{margin:0 0 10px;font-family:var(--display);font-size:16px;line-height:1.28;color:var(--ink);opacity:.92;max-width:31ch;text-wrap:pretty}
+#tele{margin:0;padding:8px 0 0;border-top:1px solid var(--rule);display:grid;grid-template-columns:auto 1fr;gap:1px 12px;font-variant-numeric:tabular-nums;width:max-content;max-width:100%}
+#tele dt{color:var(--dim);letter-spacing:.1em;font-size:10px;padding-top:1.5px}
+#tele dd{margin:0;font-size:12px}
+
+#clock{position:fixed;top:0;right:0;padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 16px) 0 0;
+  text-align:right;font-variant-numeric:tabular-nums;text-shadow:0 0 8px var(--sky);display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#clock .when{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:right;cursor:pointer;display:flex;flex-direction:column;align-items:flex-end;text-shadow:inherit}
+#date{letter-spacing:.1em;text-transform:uppercase;font-size:10.5px;color:var(--dim)}
+#time{font-size:13px}
+.chip{font:inherit;color:var(--ink);background:rgba(4,6,12,.5);border:1px solid var(--rule);border-radius:999px;
+  padding:7px 11px;min-height:32px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;letter-spacing:.06em;font-size:11px;white-space:nowrap}
+.chip:focus-visible,.label:focus-visible,.go:focus-visible,.thrust:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.chip[aria-pressed="true"]{border-color:var(--teal);color:var(--teal)}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--dim)}
+#rate.live .dot{background:var(--teal);box-shadow:0 0 0 0 rgba(98,214,200,.7);animation:pulse 2.4s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 7px rgba(98,214,200,0)}100%{box-shadow:0 0 0 0 rgba(98,214,200,0)}}
+
+#helm{position:fixed;left:0;right:0;bottom:0;padding:0 0 calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;gap:9px;pointer-events:none}
+#helm>*{pointer-events:auto}
+.row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:0 calc(env(safe-area-inset-right) + 16px) 0 calc(env(safe-area-inset-left) + 16px);pointer-events:none}
+.row>*{pointer-events:auto}
+#hint{margin:0;font-family:var(--display);font-style:italic;font-size:15px;color:var(--ink);opacity:.85;max-width:24ch;pointer-events:none;transition:opacity .8s;text-shadow:0 0 8px var(--sky)}
+#hint.gone{opacity:0}
+.thrusts{display:flex;gap:10px;align-items:center}
+.thrust{font:inherit;width:58px;height:58px;border-radius:50%;border:1px solid var(--rule);background:rgba(4,6,12,.55);color:var(--ink);
+  display:grid;place-items:center;cursor:pointer;touch-action:none;font-size:9.5px;letter-spacing:.1em;line-height:1.2}
+.thrust b{display:block;font-size:17px;font-weight:400;line-height:1}
+.thrust.small{width:46px;height:46px}
+.thrust.on{border-color:var(--ember);color:var(--ember);background:rgba(244,160,78,.14)}
+#strip{display:flex;gap:6px;overflow-x:auto;padding:2px calc(env(safe-area-inset-right) + 16px) 2px calc(env(safe-area-inset-left) + 16px);scrollbar-width:none;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+#strip::-webkit-scrollbar{display:none}
+.go{font:inherit;flex:none;color:var(--ink);background:rgba(4,6,12,.5);border:1px solid var(--rule);border-radius:999px;padding:8px 12px;min-height:36px;
+  display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;letter-spacing:.05em}
+.go .dot{width:8px;height:8px;border-radius:50%}
+.go.moon{color:var(--dim);padding:8px 10px}
+.go.moon .dot{width:6px;height:6px}
+.go.here{border-color:var(--teal);color:var(--teal)}
+#timePanel{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);max-width:440px;margin:0 auto;padding:14px 16px 12px;
+  background:rgba(9,12,22,.94);border:1px solid var(--rule);border-radius:16px;display:flex;flex-direction:column;gap:10px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#timePanel[hidden]{display:none}
+.tp-head,.tp-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tp-row>span{color:var(--dim);letter-spacing:.1em;text-transform:uppercase;font-size:10.5px}
+#when{font:inherit;font-size:16px;color:var(--ink);background:rgba(236,230,214,.06);border:1px solid var(--rule);border-radius:8px;padding:7px 10px;min-height:40px;color-scheme:dark;max-width:72%}
+#speed{width:100%;accent-color:var(--teal);height:34px;margin:0}
+#speedOut{font-size:13px;color:var(--teal)}
+.tp-ticks{display:flex;justify-content:space-between;color:var(--dim);font-size:10px;letter-spacing:.08em;margin-top:-8px}
+.tp-jumps{display:flex;flex-wrap:wrap;gap:6px}
+.tp-note{margin:0;color:var(--dim);font-family:var(--display);font-style:italic;font-size:14px}
+#fail{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;font-family:var(--display);font-size:20px}
+@media (prefers-reduced-motion:reduce){#rate.live .dot{animation:none}}
+@media (max-height:480px){#fact{display:none}#name{font-size:30px}.scrim.top{height:150px}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-label="Live view of the solar system"></canvas>
+<div class="scrim top"></div><div class="scrim bot"></div>
+<div id="labels"></div>
+
+<header id="plate">
+  <p class="kicker" id="kicker">In orbit</p>
+  <h1 id="name">The Moon</h1>
+  <p id="fact">Rulez #1. Earth is the small blue thing behind it.</p>
+  <dl id="tele">
+    <dt id="t1k">ALTITUDE</dt><dd id="t1">&nbsp;</dd>
+    <dt>FROM SUN</dt><dd id="t2">&nbsp;</dd>
+    <dt>SUNLIGHT</dt><dd id="t4">&nbsp;</dd>
+    <dt>SPEED</dt><dd id="t3">&nbsp;</dd>
+    <dt id="t5k" hidden>TONE</dt><dd id="t5" hidden>&nbsp;</dd>
+  </dl>
+</header>
+
+<div id="clock">
+  <button class="when" id="whenBtn" type="button" aria-label="Change the date and time"><span id="date">&nbsp;</span><span id="time">&nbsp;</span></button>
+  <button class="chip live" id="rate" type="button" aria-label="Time controls"><span class="dot"></span><span id="rateTxt">Live</span></button>
+  <button class="chip" id="orbits" type="button" aria-pressed="true">Orbits</button>
+  <button class="chip" id="sound" type="button" aria-pressed="false">Sound</button>
+</div>
+
+<div id="helm">
+  <div class="row">
+    <div>
+      <p id="hint">Drag to look around. Pinch to zoom. Tap a name to fly there.</p>
+      <button class="chip" id="tour" type="button" aria-pressed="false" style="margin-top:8px">Grand tour</button>
+    </div>
+    <div class="thrusts">
+      <button class="thrust small" id="back" type="button" aria-label="Fly backward"><span><b>&#9662;</b>BACK</span></button>
+      <button class="thrust" id="fwd" type="button" aria-label="Fly forward"><span><b>&#9652;</b>THRUST</span></button>
+    </div>
+  </div>
+  <nav id="strip" aria-label="Destinations"></nav>
+</div>
+<section id="timePanel" hidden aria-label="Time controls">
+  <div class="tp-head"><span class="kicker">Time</span><button class="chip" id="tpClose" type="button">Done</button></div>
+  <label class="tp-row" for="when"><span>Jump to</span><input id="when" type="datetime-local" min="1800-01-01T00:00" max="2050-12-31T23:59"></label>
+  <div class="tp-row"><span>Speed</span><output id="speedOut" for="speed">Live</output></div>
+  <input id="speed" type="range" min="0" max="13" step="1" value="7" aria-label="How fast time runs">
+  <div class="tp-ticks"><span>backward</span><span>forward</span></div>
+  <div class="tp-jumps" id="jumps"></div>
+  <p class="tp-note">Positions hold from 1800 to 2050.</p>
+</section>
+<div id="fail">This needs WebGL 2, which this browser did not provide.</div>
+
+<script id="fs" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+precision highp int;
+#define N 16
+uniform vec2 uRes;
+uniform mat3 uCam;
+uniform float uFocal, uPx, uStar, uSunVis, uT;
+uniform vec4 uBody[N];
+uniform float uRad[N];
+uniform vec3 uSunDir[N];
+uniform mat3 uRot[N];
+uniform vec3 uTint[N];
+uniform float uSunDist[N];
+uniform vec3 uRingN;
+uniform sampler2D uLand;
+out vec4 o;
+
+float hash13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+vec3 hash33(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash13(i),hash13(i+vec3(1,0,0)),f.x),mix(hash13(i+vec3(0,1,0)),hash13(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash13(i+vec3(0,0,1)),hash13(i+vec3(1,0,1)),f.x),mix(hash13(i+vec3(0,1,1)),hash13(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vnoise(p);p=p*2.03+vec3(17.1,3.7,9.2);a*=.5;}return s;}
+float fbm3(vec3 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*vnoise(p);p=p*2.03+vec3(17.1,3.7,9.2);a*=.5;}return s;}
+
+float crat(vec3 p,float sc){vec3 q=p*sc,i=floor(q),f=q-i;float ex=step(.45,hash13(i+3.3));
+  vec3 c=.25+.5*hash33(i);float rad=.10+.16*hash13(i+7.7);float d=length(f-c)/rad;
+  return ex*((1.-smoothstep(0.,.85,d))*-.10+smoothstep(.72,.95,d)*(1.-smoothstep(.95,1.25,d))*.085);}
+float craters(vec3 p){return crat(p,7.)+.8*crat(p+3.1,15.)+.6*crat(p+9.2,33.)+.4*crat(p+1.7,70.);}
+
+/* ---- sky ---- */
+vec3 starLayer(vec3 d,float sc,float thr,float seed,float amp){
+  vec3 q=d*sc,id=floor(q);float m=hash13(id+seed);if(m<thr)return vec3(0.);
+  vec3 h=hash33(id+seed*1.7);vec3 sp=normalize(id+.5+(h-.5)*.5);float a=length(d-sp);
+  float b=(m-thr)/(1.-thr);b=b*b*b*amp+.05*amp;float sig=uStar*(.9+1.1*b);
+  vec3 fq=q-id;vec3 ed=min(fq,1.-fq);float g=exp(-a*a/(sig*sig))*smoothstep(0.,.07,min(ed.x,min(ed.y,ed.z)));float tw=hash13(id+seed+5.);
+  return mix(vec3(1.,.80,.62),vec3(.70,.82,1.),tw)*g*b;}
+const vec3 NGP=vec3(-.8676,-.0003,.4971);
+const vec3 GC=vec3(-.0549,-.9938,-.0965);
+vec3 sky(vec3 d){
+  vec3 c=starLayer(d,30.,.965,1.,1.7)+starLayer(d,70.,.95,2.,.6)+starLayer(d,160.,.93,3.,.24);
+  float b=dot(d,NGP);float w=exp(-b*b/.03);
+  if(w>.01){float cen=.5+.5*dot(d,GC);float n=fbm3(d*5.+2.);float lane=smoothstep(.34,.6,fbm3(d*11.+7.)+abs(b)*1.4);
+    c+=vec3(.50,.56,.74)*w*(.18+.82*cen*cen)*(.35+n)*mix(.35,1.,lane)*.11;}
+  return c;}
+
+/* ---- Saturn's rings (radius in thousands of km) ---- */
+float ringOp(float r,float fw){
+  float c=smoothstep(74.5,76.,r)*(1.-smoothstep(91.,92.5,r))*.16;
+  float b=smoothstep(91.5,93.5,r)*(1.-smoothstep(117.2,117.8,r))*.92;
+  float a=smoothstep(121.9,122.5,r)*(1.-smoothstep(136.4,137.,r))*.62;
+  float cd=smoothstep(117.5,118.,r)*(1.-smoothstep(121.8,122.3,r))*.07;
+  a*=1.-(smoothstep(133.3,133.5,r)*(1.-smoothstep(133.7,133.9,r)))*.9;
+  float fine=(vnoise(vec3(r*2.3,1.7,4.))-.5)*.5+(vnoise(vec3(r*.6,8.1,2.))-.5)*.35;
+  float base=c+b+a+cd;
+  return clamp(base*(1.+fine*(1.-smoothstep(.15,1.5,fw))),0.,1.);}
+vec3 ringCol(float r){return mix(vec3(.50,.46,.41),mix(vec3(.84,.77,.64),vec3(.76,.71,.62),smoothstep(117.,123.,r)),smoothstep(88.,94.,r));}
+
+/* ---- surfaces: p is the unit normal in the body's own frame, z = north pole ---- */
+vec3 earthSurf(vec3 p,float lod,out float spec,out float cl){
+  float lon=atan(p.y,p.x),la=asin(clamp(p.z,-1.,1.));float deg=la*57.29578,al=abs(deg);
+  vec2 uv=vec2(lon/6.28318531+.5,.5-la/3.14159265);
+  vec2 tx=vec2(1./1024.,1./512.)*exp2(lod)*.8;
+  float lm=textureLod(uLand,uv,lod).r*.36+.16*(textureLod(uLand,uv+tx,lod).r+textureLod(uLand,uv-tx,lod).r+textureLod(uLand,uv+vec2(tx.x,-tx.y),lod).r+textureLod(uLand,uv+vec2(-tx.x,tx.y),lod).r);
+  float land=smoothstep(.40,.60,lm);
+  float n1=fbm(p*6.),n2=fbm(p*17.+5.);
+  float arid=exp(-pow((al-24.)/9.,2.))*smoothstep(.36,.56,n1);
+  vec3 lc=mix(mix(vec3(.11,.24,.08),vec3(.24,.33,.12),n2),vec3(.64,.51,.32),arid);
+  lc=mix(lc,vec3(.30,.29,.22),smoothstep(46.,60.,al)*.6);
+  lc=mix(lc,vec3(.93,.95,.98),smoothstep(58.,68.,al+9.*(n1-.5)));
+  vec3 oc=mix(vec3(.012,.065,.20),vec3(.03,.15,.29),smoothstep(.3,.7,n1)*.5);
+  float ice=max(smoothstep(77.,83.,deg+4.*(n2-.5)),smoothstep(62.,66.,-deg+4.*(n2-.5)));
+  oc=mix(oc,vec3(.88,.92,.96),ice);
+  spec=(1.-land)*(1.-ice);
+  vec3 q=p*4.3+.6*vec3(vnoise(p*2.1+uT*.004),vnoise(p*2.1+7.),vnoise(p*2.1+13.));
+  float cn=fbm(q*1.9+vec3(0.,0.,uT*.003));
+  cl=smoothstep(.50,.73,cn)*.9*mix(1.,.5,arid);
+  return mix(oc,lc,land);}
+float belts(float L){return exp(-pow((L-13.)/5.5,2.))+.8*exp(-pow((L-34.)/4.,2.))+.6*exp(-pow((L-50.)/3.5,2.))+.5*exp(-pow((L-64.)/4.,2.));}
+vec3 jupSurf(vec3 p){
+  float v=p.z;float w=fbm(vec3(p.xy*2.6,v*7.))-.5;float L=abs(asin(clamp(v,-1.,1.))*57.29578+w*5.);
+  float d=clamp(belts(L),0.,1.);float fine=fbm(vec3(p.xy*9.,v*46.));
+  vec3 c=mix(vec3(.92,.86,.74),vec3(.66,.43,.27),d);
+  c=mix(c,vec3(.82,.68,.52),smoothstep(.5,.8,fine)*.45);
+  c=mix(c,vec3(.48,.52,.60),smoothstep(.80,.99,abs(v))*.75);
+  vec3 sc=vec3(.336,.864,-.375);vec3 east=normalize(vec3(-sc.y,sc.x,0.));vec3 nor=cross(sc,east);vec3 dd=p-sc;
+  float e=length(vec2(dot(dd,east)/.13,dot(dd,nor)/.075));
+  c=mix(c,vec3(.74,.30,.17),(1.-smoothstep(.6,1.,e))*.9);
+  c=mix(c,vec3(.93,.88,.78),smoothstep(1.,1.25,e)*(1.-smoothstep(1.25,1.7,e))*.5);
+  return c;}
+vec3 satSurf(vec3 p){
+  float v=p.z;float w=fbm3(vec3(p.xy*2.,v*6.))-.5;float L=abs(asin(clamp(v,-1.,1.))*57.29578+w*3.);
+  float d=clamp(belts(L*1.15)*.55+.25*vnoise(vec3(L*.35,2.,1.)),0.,1.);
+  vec3 c=mix(vec3(.90,.81,.60),vec3(.72,.61,.42),d);
+  return mix(c,vec3(.55,.56,.52),smoothstep(.78,.99,abs(v))*.7);}
+vec3 rocky(int id,vec3 p){
+  if(id==1){float n=fbm(p*5.);return vec3(.47,.45,.43)*(.72+.6*n)+craters(p)*.9;}
+  if(id==4){float near=smoothstep(-.25,.65,p.x);float m=smoothstep(.50,.60,fbm(p*2.3+4.)+.06*near)*near;
+    vec3 c=mix(vec3(.63,.61,.57),vec3(.23,.23,.25),m);return c*(.82+.36*fbm(p*9.))+craters(p)*mix(1.,.45,m);}
+  if(id==5){vec3 c=mix(vec3(.78,.43,.22),vec3(.36,.21,.15),smoothstep(.45,.62,fbm(p*2.6+1.3)));
+    c*=.84+.32*fbm(p*11.);c+=craters(p)*.35;float n=.03*(fbm3(p*8.)-.5);
+    return mix(c,vec3(.95,.93,.90),max(smoothstep(.930,.955,p.z+n),smoothstep(.955,.975,-p.z+n)));}
+  if(id==7){float n=fbm(p*3.);vec3 c=mix(vec3(.86,.77,.34),vec3(.95,.92,.74),smoothstep(.52,.68,n));
+    c=mix(c,vec3(.78,.36,.12),smoothstep(.58,.70,fbm(p*5.+7.)));return c+min(crat(p,11.)+crat(p+5.,23.),0.)*1.6;}
+  if(id==8){float rdg=1.-abs(2.*fbm(p*4.)-1.);float rdg2=1.-abs(2.*fbm(p*9.+3.)-1.);
+    vec3 c=mix(vec3(.87,.84,.77),vec3(.70,.55,.42),smoothstep(.48,.7,fbm3(p*2.+2.))*.55);
+    return mix(c,vec3(.52,.33,.24),max(smoothstep(.90,.98,rdg),smoothstep(.93,.99,rdg2)*.7)*.75);}
+  if(id==9){vec3 c=mix(vec3(.36,.32,.28),vec3(.64,.62,.58),smoothstep(.42,.58,fbm(p*2.5+9.)));
+    return c*(.85+.3*fbm3(p*12.))+abs(craters(p))*.5;}
+  if(id==10){vec3 c=vec3(.27,.24,.21)*(.75+.5*fbm(p*6.));return c+max(craters(p*1.3),0.)*1.5+max(crat(p+2.,120.),0.)*.8;}
+  if(id==12){return vec3(.88,.62,.27)*(.93+.1*vnoise(vec3(p.z*9.,1.,2.)));}
+  /* Pluto */
+  vec3 c=vec3(.78,.68,.56)*(.85+.3*fbm(p*5.));
+  c=mix(c,vec3(.36,.22,.16),smoothstep(.48,.64,fbm(p*2.2+3.))*smoothstep(.55,.1,abs(p.z))*.9);
+  float hd=length(p-vec3(.72,.55,.42))+.12*(fbm3(p*5.)-.5);
+  return mix(c,vec3(.93,.91,.87),1.-smoothstep(.36,.46,hd));}
+
+/* sunlight left at a surface point q (camera-relative) of body i after every other body has had its chance to block the Sun */
+float eclipse(int i,vec3 q,vec3 s,out float red){
+  float light=1.;red=0.;float rs=uRad[0]/uSunDist[i];
+  for(int j=1;j<N;j++){if(j==i)continue;
+    vec3 m=uBody[j].xyz*uBody[j].w-q;float pr=dot(m,s);if(pr<=0.)continue;
+    float rj=uRad[j],pen=rj+pr*rs;float perp=length(m-s*pr);if(perp>=pen)continue;
+    float um=rj-pr*rs;float cover=um>0.?1.:min(1.,rj*rj/(pr*pr*rs*rs));
+    float k=cover*(1.-smoothstep(abs(um),pen,perp));light*=1.-k;if(i==4&&j==3)red=max(red,k);}
+  return light;}
+
+void main(){
+  vec2 xy=gl_FragCoord.xy-.5*uRes;
+  vec3 d=normalize(uCam*vec3(xy,uFocal));
+
+  /* nearest sphere along this ray; bodies arrive as (unit direction, distance) so far ones stay precise */
+  float tmin=1e30,alpha=0.;int hit=-1;
+  for(int i=0;i<N;i++){
+    vec3 u=uBody[i].xyz;float D=uBody[i].w,r=uRad[i];float c=dot(d,u);if(c<=0.)continue;
+    float pxr=(r/D)/uPx;if(pxr<.4)continue;
+    float h=D*length(cross(d,u));float e=D*uPx;
+    if(h<r+.5*e){float t=D*c-sqrt(max(r*r-h*h,0.));
+      if(t<tmin){tmin=t;hit=i;alpha=clamp((r-h)/e+.5,0.,1.)*smoothstep(.4,1.2,pxr);}}
+  }
+
+  vec3 u0=uBody[0].xyz;float sunAng=uRad[0]/uBody[0].w;
+  float th=dot(d,u0)>0.?length(cross(d,u0)):2.;
+  float ge=max(sunAng,3.*uStar);float gw=max(3.*uStar,.3*sunAng);
+  float glare=mix(1.,.5,smoothstep(0.,.02,sunAng))/(1.+pow(max(th-sunAng,0.)/gw+min(th,sunAng)/ge*step(sunAng,3.*uStar),2.3))+(.05/(1.+sunAng*10.))/(1.+pow(th/(8.*ge),2.));
+
+  vec3 col=sky(d)*(1.-clamp(glare*uSunVis*2.5,0.,.9));
+
+  if(hit==0){
+    vec3 n=normalize(d*tmin-u0*uBody[0].w);vec3 p=uRot[0]*n;float mu=max(dot(n,-d),0.);
+    float g=fbm(p*14.+uT*.015),g2=fbm3(p*42.-uT*.02);
+    vec3 c=mix(vec3(1.,.45,.10),vec3(1.,.90,.62),pow(mu,.5))*(.74+.32*g+.16*g2);
+    float sp=smoothstep(.70,.78,fbm3(p*5.+3.))*smoothstep(.55,.2,abs(p.z));
+    col=mix(col,pow(clamp(c*(1.-.6*sp),0.,1.),vec3(2.2)),alpha);
+  }else if(hit>0){
+    vec3 u=uBody[hit].xyz;float D=uBody[hit].w,r=uRad[hit];vec3 s=uSunDir[hit];
+    vec3 n=normalize(d*tmin-u*D);vec3 p=uRot[hit]*n;
+    float ndl=dot(n,s),ndv=max(dot(n,-d),0.);float red;float lam=max(ndl,0.)*eclipse(hit,d*tmin,s,red);
+    vec3 c;
+    if(hit==3){
+      float lod=log2(max(1.,(D*uPx/r)/.006136));float spec,cl;
+      vec3 a=pow(earthSurf(p,lod,spec,cl),vec3(2.2));
+      c=a*lam+a*.0025;
+      c=mix(c,vec3(.93,.95,.98)*lam,cl);
+      vec3 hv=normalize(s-d);c+=vec3(1.,.9,.7)*pow(max(dot(n,hv),0.),220.)*spec*(1.-cl)*.55*step(0.,ndl);
+      c=mix(c,vec3(.16,.34,.80)*lam,.10);
+      c+=vec3(.20,.42,1.)*pow(1.-ndv,3.2)*smoothstep(-.18,.3,ndl)*.6;
+    }else if(hit==6||hit==11||hit==13||hit==14||hit==2){
+      vec3 a;
+      if(hit==6)a=jupSurf(p);
+      else if(hit==11)a=satSurf(p);
+      else if(hit==13)a=mix(vec3(.60,.82,.86),vec3(.74,.89,.90),smoothstep(.3,.95,p.z)*.6);
+      else if(hit==14){a=vec3(.16,.31,.80)+.05*sin(p.z*19.);
+        a=mix(a,vec3(.85,.9,1.),smoothstep(.70,.80,fbm(vec3(p.xy*3.,p.z*22.)))*.3);
+        a=mix(a,vec3(.07,.13,.42),1.-smoothstep(.10,.17,length(p-vec3(.55,.74,-.39))));}
+      else a=vec3(.94,.86,.63)*(.82+.3*fbm(vec3(p.xy*2.+vec2(abs(p.z)*3.,0.),p.z*5.)));
+      a=pow(a,vec3(2.2));
+      float sh=1.;
+      if(hit==11){float sk=dot(s,uRingN);if(abs(sk)>1e-4){vec3 q=n*r;float tau=-dot(q,uRingN)/sk;
+        if(tau>0.)sh=1.-.82*ringOp(length(q+s*tau),D*uPx);}}
+      c=a*pow(lam,.8)*(.6+.4*pow(ndv,.5))*sh+a*.0015;
+      if(hit==2)c+=vec3(1.,.9,.6)*pow(1.-ndv,3.)*smoothstep(-.15,.3,ndl)*.18;
+    }else{
+      vec3 a=pow(max(rocky(hit,p),0.),vec3(2.2));
+      float ls=min(2.*lam/(lam+ndv+1e-3),1.25);
+      c=a*mix(lam,ls,.65)+a*.0012;
+      if(hit==4)c+=a*vec3(.36,.09,.03)*red*max(ndl,0.)*.2;
+      if(hit==5)c+=vec3(.9,.55,.35)*pow(1.-ndv,4.)*smoothstep(-.1,.3,ndl)*.10;
+      if(hit==12){c=mix(c,vec3(.75,.42,.12)*pow(lam,.6),.25)+vec3(.9,.55,.2)*pow(1.-ndv,2.5)*smoothstep(-.3,.3,ndl)*.25;}
+    }
+    col=mix(col,c,alpha);
+  }
+
+  /* rings */
+  {vec3 u=uBody[11].xyz;float D=uBody[11].w,R=uRad[11];float pxr=(R/D)/uPx;float dk=dot(d,uRingN);
+   if(pxr>1.&&abs(dk)>1e-5){vec3 C=u*D;float t=dot(C,uRingN)/dk;
+     if(t>0.&&t<tmin){vec3 p=d*t-C;float rho=length(p);
+       if(rho>74.&&rho<138.){float fw=t*uPx/max(abs(dk),.02);float op=ringOp(rho,fw);
+         vec3 s=uSunDir[11];float b=dot(p,s);float sh=b<0.?smoothstep(R*.985,R*1.015,sqrt(max(dot(p,p)-b*b,0.))):1.;
+         float same=sign(dot(s,uRingN))*sign(-dot(C,uRingN));
+         float lit=same>0.?(.55+.45*abs(dot(s,uRingN))):.30*(1.-op)*4.*op+.04;
+         vec3 rc=pow(ringCol(rho),vec3(2.2))*lit*sh;
+         col=mix(col,rc,op*smoothstep(1.,3.,pxr)*smoothstep(0.,.03,abs(dk)));}}}}
+
+  /* thin atmospheres just outside the limb */
+  for(int k=0;k<4;k++){int i=k==0?3:(k==1?2:(k==2?12:5));
+    vec3 u=uBody[i].xyz;float D=uBody[i].w,r=uRad[i];float c=dot(d,u);if(c<=0.||D*c>tmin)continue;
+    float pxr=(r/D)/uPx;if(pxr<4.)continue;
+    vec3 perp=d*c-u;float h=D*length(perp);float thick=i==12?.09:(i==5?.012:.022);
+    float x=(h-r)/(r*thick);if(x<0.||x>1.)continue;
+    vec3 ac=i==3?vec3(.20,.42,1.):(i==2?vec3(1.,.9,.6):(i==12?vec3(.9,.55,.2):vec3(.9,.55,.35)));
+    float lit=smoothstep(-.25,.35,dot(normalize(perp),uSunDir[i]));
+    col+=ac*lit*pow(1.-x,2.5)*(i==5?.08:.5)*smoothstep(4.,12.,pxr);}
+
+  /* worlds too small to resolve show as points of light, as they do from home */
+  for(int i=1;i<N;i++){vec3 u=uBody[i].xyz;float D=uBody[i].w;if(D>tmin)continue;float c=dot(d,u);if(c<=0.)continue;
+    float pxr=(uRad[i]/D)/uPx;float w=1.-smoothstep(.7,2.,pxr);if(w<=0.)continue;
+    float sg=uStar*1.25;float sn=length(cross(d,u));float g=exp(-sn*sn/(sg*sg));
+    float ph=.5+.5*dot(uSunDir[i],-u);
+    col+=pow(uTint[i],vec3(2.2))*g*w*mix(.3,1.,ph)*clamp(.5+pxr,.5,1.)*1.6;}
+
+  col+=vec3(1.,.86,.62)*glare*uSunVis*(hit==0?mix(1.,1.-alpha,smoothstep(2.,8.,sunAng/uPx)):((hit>0&&tmin<uBody[0].w)?.12:1.));
+
+  col=pow(clamp(col,0.,1.),vec3(1./2.2));
+  col+=(hash13(vec3(gl_FragCoord.xy,uT))-.5)/255.;
+  o=vec4(col,1.);
+}
+</script>
+
+<script>
+"use strict";
+/*EPH-BEGIN*/
+const AU=149597.8707, DEG=Math.PI/180, OBL=23.4392911*DEG, TAU=Math.PI*2; // distances in thousands of km
+// JPL "Keplerian elements for approximate positions of the major planets" (valid 1800 to 2050), J2000 ecliptic.
+// a (AU), e, I, L, long. of perihelion, long. of node, then their rates per century.
+const EL={
+  mercury:[0.38709927,0.20563593,7.00497902,252.25032350,77.45779628,48.33076593, 0.00000037,0.00001906,-0.00594749,149472.67411175,0.16047689,-0.12534081],
+  venus:[0.72333566,0.00677672,3.39467605,181.97909950,131.60246718,76.67984255, 0.00000390,-0.00004107,-0.00078890,58517.81538729,0.00268329,-0.27769418],
+  emb:[1.00000261,0.01671123,-0.00001531,100.46457166,102.93768193,0.0, 0.00000562,-0.00004392,-0.01294668,35999.37244981,0.32327364,0.0],
+  mars:[1.52371034,0.09339410,1.84969142,-4.55343205,-23.94362959,49.55953891, 0.00001847,0.00007882,-0.00813131,19140.30268499,0.44441088,-0.29257343],
+  jupiter:[5.20288700,0.04838624,1.30439695,34.39644051,14.72847983,100.47390909, -0.00011607,-0.00013253,-0.00183714,3034.74612775,0.21252668,0.20469106],
+  saturn:[9.53667594,0.05386179,2.48599187,49.95424423,92.59887831,113.66242448, -0.00125060,-0.00050991,0.00193609,1222.49362201,-0.41897216,-0.28867794],
+  uranus:[19.18916464,0.04725744,0.77263783,313.23810451,170.95427630,74.01692503, -0.00196176,-0.00004397,-0.00242939,428.48202785,0.40805281,0.04240589],
+  neptune:[30.06992276,0.00859048,1.77004347,-55.12002969,44.96476227,131.78422574, 0.00026291,0.00005105,0.00035372,218.45945325,-0.32241464,-0.00508664],
+  pluto:[39.48211675,0.24882730,17.14001206,238.92903833,224.06891629,110.30393684, -0.00031596,0.00005170,0.00004818,145.20780515,-0.04062942,-0.01183482]
+};
+function daysJ2000(ms){return ms/86400000+2440587.5-2451545.0;}
+function orbitFrame(el,T){
+  const a=el[0]+el[6]*T,e=el[1]+el[7]*T,I=(el[2]+el[8]*T)*DEG,L=el[3]+el[9]*T,wb=el[4]+el[10]*T,Om=(el[5]+el[11]*T)*DEG;
+  const w=wb*DEG-Om;let M=(((L-wb)%360)+540)%360-180;M*=DEG;
+  const cw=Math.cos(w),sw=Math.sin(w),cO=Math.cos(Om),sO=Math.sin(Om),cI=Math.cos(I),sI=Math.sin(I);
+  return {a,e,M,P:[cw*cO-sw*sO*cI,cw*sO+sw*cO*cI,sw*sI],Q:[-sw*cO-cw*sO*cI,-sw*sO+cw*cO*cI,cw*sI]};
+}
+function onOrbit(f,E){const x=f.a*(Math.cos(E)-f.e)*AU,y=f.a*Math.sqrt(1-f.e*f.e)*Math.sin(E)*AU;
+  return [f.P[0]*x+f.Q[0]*y,f.P[1]*x+f.Q[1]*y,f.P[2]*x+f.Q[2]*y];}
+function helio(el,T){const f=orbitFrame(el,T);let E=f.M+f.e*Math.sin(f.M);
+  for(let i=0;i<8;i++)E-=(E-f.e*Math.sin(E)-f.M)/(1-f.e*Math.cos(E));return onOrbit(f,E);}
+// The Moon: leading terms of the ELP-2000/82 series as tabulated by Meeus (ch. 47), geocentric, moved to the J2000 ecliptic.
+// Rows: multiples of D, M, M', F, then the longitude term (1e-6 deg) and the distance term (m).
+const ML=[[0,0,1,0,6288774,-20905355],[2,0,-1,0,1274027,-3699111],[2,0,0,0,658314,-2955968],[0,0,2,0,213618,-569925],[0,1,0,0,-185116,48888],
+[0,0,0,2,-114332,-3149],[2,0,-2,0,58793,246158],[2,-1,-1,0,57066,-152138],[2,0,1,0,53322,-170733],[2,-1,0,0,45758,-204586],[0,1,-1,0,-40923,-129620],
+[1,0,0,0,-34720,108743],[0,1,1,0,-30383,104755],[2,0,0,-2,15327,10321],[0,0,1,2,-12528,0],[0,0,1,-2,10980,79661],[4,0,-1,0,10675,-34782],
+[0,0,3,0,10034,-23210],[4,0,-2,0,8548,-21636],[2,1,-1,0,-7888,24208],[2,1,0,0,-6766,30824],[1,0,-1,0,-5163,-8379],[1,1,0,0,4987,-16675],
+[2,-1,1,0,4036,-12831],[2,0,2,0,3994,-10445],[4,0,0,0,3861,-11650],[2,0,-3,0,3665,14403],[0,1,-2,0,-2689,-7003],[2,0,-1,2,-2602,0],
+[2,-1,-2,0,2390,10056],[1,0,1,0,-2348,6322],[2,-2,0,0,2236,-9884],[0,1,2,0,-2120,5751],[0,2,0,0,-2069,0],[2,-2,-1,0,2048,-4950],
+[2,0,1,-2,-1773,4130],[2,0,0,2,-1595,0],[4,-1,-1,0,1215,-3958],[0,0,2,2,-1110,0],[3,0,-1,0,-892,3258],[2,1,1,0,-810,2616],
+[4,-1,-2,0,759,-1897],[0,2,-1,0,-713,-2117],[2,2,-1,0,-700,2354],[2,1,-2,0,691,0],[2,-1,0,-2,596,0],[4,0,1,0,549,-1423],[0,0,4,0,537,-1117],
+[4,-1,0,0,520,-1571],[1,0,-2,0,-487,-1739]];
+const MB=[[0,0,0,1,5128122],[0,0,1,1,280602],[0,0,1,-1,277693],[2,0,0,-1,173237],[2,0,-1,1,55413],[2,0,-1,-1,46271],[2,0,0,1,32573],[0,0,2,1,17198],
+[2,0,1,-1,9266],[0,0,2,-1,8822],[2,-1,0,-1,8216],[2,0,-2,-1,4324],[2,0,1,1,4200],[2,1,0,-1,-3359],[2,-1,-1,1,2463],[2,-1,0,1,2211],[2,-1,-1,-1,2065],
+[0,1,-1,-1,-1870],[4,0,-1,-1,1828],[0,1,0,1,-1794],[0,0,0,3,-1749],[0,1,-1,1,-1565],[1,0,0,1,-1491],[0,1,1,1,-1475],[0,1,1,-1,-1410],[0,1,0,-1,-1344],
+[1,0,0,-1,-1335],[0,0,3,1,1107],[4,0,0,-1,1021],[4,0,-1,1,833]];
+function moonGeo(T){
+  const Lp=(218.3164477+481267.88123421*T)*DEG,D=(297.8501921+445267.1114034*T)*DEG,M=(357.5291092+35999.0502909*T)*DEG,
+    Mp=(134.9633964+477198.8675055*T)*DEG,F=(93.2720950+483202.0175233*T)*DEG,E=1-0.002516*T;
+  let sl=0,sr=0,sb=0;
+  for(const t of ML){const e=t[1]?(Math.abs(t[1])===2?E*E:E):1,a=t[0]*D+t[1]*M+t[2]*Mp+t[3]*F;sl+=t[4]*e*Math.sin(a);sr+=t[5]*e*Math.cos(a);}
+  for(const t of MB)sb+=t[4]*(t[1]?E:1)*Math.sin(t[0]*D+t[1]*M+t[2]*Mp+t[3]*F);
+  const A1=(119.75+131.849*T)*DEG,A2=(53.09+479264.290*T)*DEG,A3=(313.45+481266.484*T)*DEG;
+  sl+=3958*Math.sin(A1)+1962*Math.sin(Lp-F)+318*Math.sin(A2);
+  sb+=-2235*Math.sin(Lp)+382*Math.sin(A3)+175*Math.sin(A1-F)+175*Math.sin(A1+F)+127*Math.sin(Lp-Mp)-115*Math.sin(Lp+Mp);
+  const lam=Lp+(sl/1e6-1.396971*T)*DEG,bet=sb/1e6*DEG,r=(385000.56+sr/1000)/1000;
+  return [r*Math.cos(bet)*Math.cos(lam),r*Math.cos(bet)*Math.sin(lam),r*Math.sin(bet)];
+}
+function earthRotation(d){return TAU*((0.7790572732640+1.00273781191135448*d)%1);}
+function poleEcl(ra,dec){const x=Math.cos(dec*DEG)*Math.cos(ra*DEG),y=Math.cos(dec*DEG)*Math.sin(ra*DEG),z=Math.sin(dec*DEG);
+  return [x,y*Math.cos(OBL)+z*Math.sin(OBL),-y*Math.sin(OBL)+z*Math.cos(OBL)];}
+/*EPH-END*/
+
+/* ---------- vectors ---------- */
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]), norm=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l];};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+function slerp(a,b,t){let d=clamp(dot(a,b),-1,1);
+  if(d<-0.9995){const p=norm(cross(a,Math.abs(a[2])<0.9?[0,0,1]:[1,0,0]));b=norm(add(b,mul(p,0.05)));d=clamp(dot(a,b),-1,1);}
+  if(d>0.9995)return norm(add(mul(a,1-t),mul(b,t)));
+  const th=Math.acos(d),s=Math.sin(th);return add(mul(a,Math.sin((1-t)*th)/s),mul(b,Math.sin(t*th)/s));}
+const NORTH=[0,0,1];
+
+/* ---------- the worlds (radii and orbits in thousands of km) ---------- */
+const B=[
+ {id:'sun',name:'The Sun',r:695.7,pole:[286.13,63.87],P:609.12,tint:[1,.9,.7],
+  fact:'A middle-aged star holding 99.86% of everything in the system.'},
+ {id:'mercury',name:'Mercury',r:2.4397,el:'mercury',pole:[281.01,61.41],P:1407.6,tint:[.72,.70,.68],
+  fact:'Its year is 88 days long. One sunrise to the next takes 176.'},
+ {id:'venus',name:'Venus',r:6.0518,el:'venus',pole:[272.76,67.16],P:-5832.5,tint:[.98,.92,.72],
+  fact:'Spins backwards, slowly, under clouds of sulfuric acid at 465 °C.'},
+ {id:'earth',name:'Earth',r:6.371,pole:[0,90],P:23.9345,tint:[.55,.70,1],
+  fact:'Home. The continents are turned to the Sun the way they are right now.'},
+ {id:'moon',name:'The Moon',r:1.7374,parent:3,lock:true,pole:[269.99,66.54],tint:[.80,.80,.78],
+  fact:'Rulez #1. It keeps one face to Earth and drifts 3.8 cm farther away each year.'},
+ {id:'mars',name:'Mars',r:3.3895,el:'mars',pole:[317.68,52.89],P:24.6229,tint:[1,.56,.34],
+  fact:'Rust-red desert with a volcano, Olympus Mons, about 22 km tall.'},
+ {id:'jupiter',name:'Jupiter',r:69.911,el:'jupiter',pole:[268.06,64.50],P:9.925,tint:[.96,.86,.70],
+  fact:'More than twice the mass of every other planet put together.'},
+ {id:'io',name:'Io',r:1.8216,parent:6,a:421.7,Pd:1.769138,ph:1.85,lock:true,tint:[.80,.74,.40],
+  fact:'The most volcanically active world known, kneaded by Jupiter’s tides.'},
+ {id:'europa',name:'Europa',r:1.5608,parent:6,a:671.034,Pd:3.551181,ph:3.05,lock:true,tint:[.78,.76,.70],
+  fact:'A shell of cracked ice over a salt-water ocean.'},
+ {id:'ganymede',name:'Ganymede',r:2.6341,parent:6,a:1070.412,Pd:7.154553,ph:2.10,lock:true,tint:[.66,.63,.58],
+  fact:'The largest moon in the solar system, bigger than Mercury.'},
+ {id:'callisto',name:'Callisto',r:2.4103,parent:6,a:1882.709,Pd:16.689018,ph:1.47,lock:true,tint:[.50,.46,.42],
+  fact:'Dark, ancient ice, among the most heavily cratered surfaces known.'},
+ {id:'saturn',name:'Saturn',r:58.232,el:'saturn',pole:[40.59,83.54],P:10.656,tint:[.94,.86,.64],
+  fact:'Rings 270,000 km across and mostly a few tens of metres thick. They were edge-on to the Sun in May 2025.'},
+ {id:'titan',name:'Titan',r:2.5747,parent:11,a:1221.87,Pd:15.945421,ph:0.6,lock:true,tint:[.86,.62,.30],
+  fact:'A moon with air thicker than Earth’s and lakes of liquid methane.'},
+ {id:'uranus',name:'Uranus',r:25.362,el:'uranus',pole:[257.31,-15.18],P:-17.24,tint:[.66,.88,.92],
+  fact:'Tipped 98 degrees, it rolls around the Sun on its side.'},
+ {id:'neptune',name:'Neptune',r:24.622,el:'neptune',pole:[299.36,43.46],P:16.11,tint:[.40,.56,1],
+  fact:'The windiest planet, with gusts near 2,000 km/h. Sunlight is hours old here.'},
+ {id:'pluto',name:'Pluto',r:1.1883,el:'pluto',pole:[132.99,-6.16],P:-153.29,tint:[.82,.74,.64],
+  fact:'A dwarf planet wearing a heart-shaped glacier of nitrogen ice.'}
+];
+const N=B.length;
+B.forEach((b,i)=>{b.i=i;b.pos=[0,0,0];
+  const pole=b.pole||B[b.parent].pole;b.k=poleEcl(pole[0],pole[1]);
+  let e=cross(NORTH,b.k);b.e10=b.id==='earth'?[1,0,0]:(len(e)<1e-6?[1,0,0]:norm(e));b.e20=cross(b.k,b.e10);b.rot=[b.e10,b.e20,b.k];});
+function updateBodies(ms){
+  const d=daysJ2000(ms),T=(d+69.2/86400)/36525; // orbits run on dynamical time, Earth's spin on clock time
+  for(const b of B)if(b.el)b.pos=helio(EL[b.el],T);
+  const emb=helio(EL.emb,T),m=moonGeo(T);
+  B[3].pos=sub(emb,mul(m,1/82.3006));B[4].pos=add(B[3].pos,m);
+  for(const b of B)if(b.a){const p=B[b.parent],th=b.ph+TAU*d/b.Pd;
+    b.pos=add(p.pos,add(mul(p.e10,b.a*Math.cos(th)),mul(p.e20,b.a*Math.sin(th))));}
+  for(const b of B){let e1;
+    if(b.lock){const t=norm(sub(B[b.parent].pos,b.pos));e1=norm(sub(t,mul(b.k,dot(t,b.k))));}
+    else{const W=b.id==='earth'?earthRotation(d):TAU*((d*24/b.P)%1);e1=add(mul(b.e10,Math.cos(W)),mul(b.e20,Math.sin(W)));}
+    b.rot=[e1,cross(b.k,e1),b.k];}
+}
+
+/* ---------- state ---------- */
+const LIGHT=299.792458; // thousand km per second
+const RATES=[[-31557600,'1 year / s back'],[-2629800,'1 month / s back'],[-604800,'1 week / s back'],[-86400,'1 day / s back'],[-3600,'1 hour / s back'],[-60,'1 min / s back'],
+  [0,'Paused'],[1,'Live'],[60,'1 min / s'],[3600,'1 hour / s'],[86400,'1 day / s'],[604800,'1 week / s'],[2629800,'1 month / s'],[31557600,'1 year / s']];
+const LIVE=7,T_MIN=Date.UTC(1800,0,1),T_MAX=Date.UTC(2050,11,31);
+const S={simMs:Date.now(),rate:7,sync:true,orbits:true,tour:false,tourT:0,idle:0,thrust:0,hold:0,speed:0};
+const cam={mode:'orbit',focus:4,az:0,el:0,dist:8,pos:[0,0,0],fwd:[1,0,0],right:[0,1,0],up:[0,0,1],yaw:0,pitch:0,anchor:-1,anchorPos:null};
+let travel=null;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+
+function arrival(i){ // where to park the camera around body i: [direction from the body, distance]
+  const b=B[i];
+  if(i===0){const v=len(cam.pos)>1?norm(cam.pos):[1,0,0];return [norm([v[0],v[1],v[2]*.3+.25]),b.r*5];}
+  const sun=norm(mul(b.pos,-1));
+  if(b.parent!==undefined){const tp=norm(sub(B[b.parent].pos,b.pos));
+    const a=17*DEG;const v=norm(add(mul(tp,-Math.cos(a)),mul(NORTH,Math.sin(a))));
+    if(dot(v,sun)>-0.35)return [v,b.r*4.2];
+    return [norm(add(add(mul(tp,-1),mul(sun,.9)),mul(NORTH,.35))),b.r*4.2];}
+  const az=Math.atan2(sun[1],sun[0])+0.85,el=0.2;
+  return [[Math.cos(el)*Math.cos(az),Math.cos(el)*Math.sin(az),Math.sin(el)],b.r*(i===11?5.6:3.6)];
+}
+function setBasis(f){cam.fwd=f;cam.right=norm(cross(f,NORTH));cam.up=cross(cam.right,f);}
+function placeOrbit(){const c=[Math.cos(cam.el)*Math.cos(cam.az),Math.cos(cam.el)*Math.sin(cam.az),Math.sin(cam.el)];
+  cam.pos=add(B[cam.focus].pos,mul(c,cam.dist));setBasis(mul(c,-1));}
+function lockOrbit(i,dir,dist){cam.mode='orbit';cam.focus=i;cam.az=Math.atan2(dir[1],dir[0]);cam.el=Math.asin(clamp(dir[2],-1,1));cam.dist=dist;travel=null;placeOrbit();}
+function flyTo(i){
+  if(cam.mode==='orbit'&&cam.focus===i)return;
+  const b=B[i],rel=sub(cam.pos,b.pos),[v1,d1]=arrival(i),d0=Math.max(len(rel),b.r*1.1);
+  const ratio=Math.abs(Math.log10(d0/d1));
+  const from=cam.mode==='orbit'?B[cam.focus]:null,gap=from?len(sub(from.pos,b.pos)):len(rel);
+  const note=fmtDist(gap)+' from '+(from?from.name.replace(/^The /,'the '):'here')+'. Light takes '+lightWords(gap/LIGHT)+' to cross that, which is '+fmtLy(gap)+' light-years.';
+  travel={to:i,v0:norm(rel),d0,v1,d1,t:0,dur:clamp(4.2+1.25*ratio,4.2,10),look0:cam.fwd.slice(),note};
+  cam.mode='travel';S.idle=0;markHere();Music.setWorld(i,travel.dur);
+}
+function enterFree(){if(cam.mode==='free')return;cam.mode='free';travel=null;
+  cam.yaw=Math.atan2(cam.fwd[1],cam.fwd[0]);cam.pitch=Math.asin(clamp(cam.fwd[2],-1,1));cam.anchor=-1;}
+function nearest(){let bi=0,ba=Infinity;for(const b of B){const a=len(sub(cam.pos,b.pos))-b.r;if(a<ba){ba=a;bi=b.i;}}return [bi,ba];}
+function keepOut(){for(const b of B){const v=sub(cam.pos,b.pos),l=len(v),m=b.r*1.08;if(l<m)cam.pos=add(b.pos,mul(l>1e-9?norm(v):[1,0,0],m));}}
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+
+function stepCamera(dt){
+  const prev=cam.pos.slice();
+  if(cam.mode==='orbit'){
+    if(!reduce&&S.idle>5&&!ptr.size)cam.az+=dt*0.012;
+    placeOrbit();
+    if(S.tour){S.tourT+=dt;if(S.tourT>8){S.tourT=0;flyTo((cam.focus+1)%N);}}
+  }else if(cam.mode==='travel'){
+    const tr=travel,b=B[tr.to];tr.t=Math.min(1,tr.t+dt/tr.dur);const s=ease(tr.t);
+    const dir=slerp(tr.v0,tr.v1,s),dist=Math.exp(Math.log(tr.d0)*(1-s)+Math.log(tr.d1)*s);
+    cam.pos=add(b.pos,mul(dir,dist));keepOut();
+    const want=norm(sub(b.pos,cam.pos));const k=Math.min(1,tr.t/0.3);let f=slerp(tr.look0,want,1-Math.pow(1-k,3));
+    if(Math.abs(f[2])>0.9995)f=norm([f[0]+1e-3,f[1],f[2]]);setBasis(f);
+    if(tr.t>=1){lockOrbit(tr.to,tr.v1,tr.d1);S.tourT=0;markHere();}
+  }else{
+    const [ni,alt]=nearest();
+    if(cam.anchor===ni&&cam.anchorPos)cam.pos=add(cam.pos,sub(B[ni].pos,cam.anchorPos));
+    cam.anchor=ni;cam.anchorPos=B[ni].pos.slice();
+    cam.pitch=clamp(cam.pitch,-1.55,1.55);
+    setBasis([Math.cos(cam.pitch)*Math.cos(cam.yaw),Math.cos(cam.pitch)*Math.sin(cam.yaw),Math.sin(cam.pitch)]);
+    if(S.thrust){S.hold+=dt;const a=Math.max(len(sub(cam.pos,B[ni].pos))-B[ni].r,B[ni].r*.02);
+      cam.pos=add(cam.pos,mul(cam.fwd,S.thrust*a*(0.5+Math.min(S.hold,3)*0.7)*dt));keepOut();}
+    else S.hold=0;
+  }
+  const moved=len(sub(cam.pos,prev));
+  const own=cam.mode==='orbit'?0:moved/Math.max(dt,1e-4);
+  S.speed+=(own-S.speed)*Math.min(1,dt*8);
+}
+
+/* ---------- WebGL ---------- */
+const cv=$('sky');
+const gl=cv.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+let prog,U={},lineProg,LU={},lineBuf,lineData,orbitDefs=[];
+let cssW=1,cssH=1,scale=1,adapt=1,focalCss=1;
+function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+function link(vs,fs){const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p;}
+function initGL(){
+  prog=link('#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}',$('fs').textContent);
+  for(const n of ['uRes','uCam','uFocal','uPx','uStar','uSunVis','uT','uBody','uRad','uSunDir','uRot','uTint','uSunDist','uRingN','uLand'])
+    U[n]=gl.getUniformLocation(prog,n)||gl.getUniformLocation(prog,n+'[0]');
+  const quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  U.quad=quad;U.a=gl.getAttribLocation(prog,'a');
+  lineProg=link('#version 300 es\nin vec3 p;uniform mat3 uCamT;uniform vec2 uProj;out vec3 v;void main(){vec3 c=uCamT*p;v=p;gl_Position=vec4(c.x*uProj.x,c.y*uProj.y,0.,c.z);}',
+    '#version 300 es\nprecision highp float;in vec3 v;uniform vec4 uOcc;uniform vec4 uCol;out vec4 o;void main(){float t=length(v);vec3 d=v/t;float b=dot(d,uOcc.xyz);if(b>0.&&b<t&&length(cross(d,uOcc.xyz))<uOcc.w)discard;o=uCol;}');
+  for(const n of ['uCamT','uProj','uOcc','uCol'])LU[n]=gl.getUniformLocation(lineProg,n);
+  LU.p=gl.getAttribLocation(lineProg,'p');lineBuf=gl.createBuffer();
+  // Earth's land mask: 1024 x 512, one bit per cell, north at the top, 180 W at the left
+  const raw=atob(LAND),W=1024,H=512,px=new Uint8Array(W*H);
+  for(let i=0;i<raw.length;i++){const c=raw.charCodeAt(i);for(let k=0;k<8;k++)px[i*8+k]=(c>>(7-k))&1?255:0;}
+  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,W,H,0,gl.RED,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  // orbit outlines
+  const T=daysJ2000(S.simMs)/36525;orbitsT=T;let off=0;
+  for(const b of B){
+    if(b.el||b.id==='earth'){const f=orbitFrame(EL[b.el||'emb'],T),n=720,pts=new Float64Array(n*3);
+      for(let j=0;j<n;j++){const p=onOrbit(f,TAU*j/n);pts[j*3]=p[0];pts[j*3+1]=p[1];pts[j*3+2]=p[2];}
+      orbitDefs.push({b,n,pts,off,a:f.a*AU});off+=n;}
+    else if(b.a){const n=160,pts=new Float64Array(n*3),p=B[b.parent];
+      for(let j=0;j<n;j++){const th=TAU*j/n,c=Math.cos(th)*b.a,s=Math.sin(th)*b.a;
+        pts[j*3]=p.e10[0]*c+p.e20[0]*s;pts[j*3+1]=p.e10[1]*c+p.e20[1]*s;pts[j*3+2]=p.e10[2]*c+p.e20[2]*s;}
+      orbitDefs.push({b,n,pts,off,a:b.a,rel:p});off+=n;}
+  }
+  lineData=new Float32Array(off*3);
+  gl.bindBuffer(gl.ARRAY_BUFFER,lineBuf);gl.bufferData(gl.ARRAY_BUFFER,lineData.byteLength,gl.DYNAMIC_DRAW);
+}
+let orbitsT=0;
+function refreshOrbits(T){orbitsT=T;for(const o of orbitDefs){if(o.rel)continue;const f=orbitFrame(EL[o.b.el||'emb'],T);o.a=f.a*AU;
+  for(let j=0;j<o.n;j++){const p=onOrbit(f,TAU*j/o.n);o.pts[j*3]=p[0];o.pts[j*3+1]=p[1];o.pts[j*3+2]=p[2];}}}
+function resize(){
+  cssW=cv.clientWidth||innerWidth;cssH=cv.clientHeight||innerHeight;
+  scale=Math.min(devicePixelRatio||1,2)*adapt;
+  const w=Math.max(2,Math.round(cssW*scale)),h=Math.max(2,Math.round(cssH*scale));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+  focalCss=(Math.min(cssW,cssH)/2)/0.36;
+}
+const fBody=new Float32Array(N*4),fRad=new Float32Array(N),fSun=new Float32Array(N*3),fRot=new Float32Array(N*9),fTint=new Float32Array(N*3),fSunDist=new Float32Array(N);
+B.forEach((b,i)=>{fRad[i]=b.r;const k=b.parent!==undefined?.75:1;fTint.set(b.tint.map(v=>v*k),i*3);});
+const scr=B.map(()=>({x:0,y:0,z:-1,r:0,D:1}));
+function draw(tSec){
+  const focal=focalCss*scale;let sunVis=1,occ=null,occAng=0;
+  const P=cam.pos,sunU=norm(sub(B[0].pos,P)),sunD=len(sub(B[0].pos,P)),sunAng=B[0].r/sunD;
+  for(let i=0;i<N;i++){const b=B[i],rel=sub(b.pos,P),D=len(rel),u=mul(rel,1/D);
+    fBody[i*4]=u[0];fBody[i*4+1]=u[1];fBody[i*4+2]=u[2];fBody[i*4+3]=D;
+    const s=i?norm(mul(b.pos,-1)):[0,0,1];fSun.set(s,i*3);fSunDist[i]=i?len(b.pos):1;
+    const R=b.rot;fRot.set([R[0][0],R[1][0],R[2][0],R[0][1],R[1][1],R[2][1],R[0][2],R[1][2],R[2][2]],i*9);
+    const z=dot(rel,cam.fwd),o=scr[i];o.z=z;o.D=D;o.r=focalCss*b.r/D;
+    if(z>0){o.x=cssW/2+focalCss*dot(rel,cam.right)/z;o.y=cssH/2-focalCss*dot(rel,cam.up)/z;}
+    const ang=b.r/D;if(ang>occAng){occAng=ang;occ=[rel[0],rel[1],rel[2],b.r];}
+    if(i&&D<sunD){const sep=Math.acos(clamp(dot(u,sunU),-1,1));sunVis=Math.min(sunVis,sstep(ang-sunAng,ang+sunAng+1e-9,sep));}
+  }
+  gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);
+  gl.useProgram(prog);gl.bindBuffer(gl.ARRAY_BUFFER,U.quad);gl.enableVertexAttribArray(U.a);gl.vertexAttribPointer(U.a,2,gl.FLOAT,false,0,0);
+  gl.uniform2f(U.uRes,cv.width,cv.height);
+  gl.uniformMatrix3fv(U.uCam,false,[...cam.right,...cam.up,...cam.fwd]);
+  gl.uniform1f(U.uFocal,focal);gl.uniform1f(U.uPx,1/focal);gl.uniform1f(U.uStar,Math.max(1,scale)*0.78/focal);
+  gl.uniform1f(U.uSunVis,sunVis);gl.uniform1f(U.uT,tSec%4000);
+  gl.uniform4fv(U.uBody,fBody);gl.uniform1fv(U.uRad,fRad);gl.uniform3fv(U.uSunDir,fSun);gl.uniformMatrix3fv(U.uRot,false,fRot);gl.uniform3fv(U.uTint,fTint);gl.uniform1fv(U.uSunDist,fSunDist);
+  gl.uniform3fv(U.uRingN,B[11].k);gl.uniform1i(U.uLand,0);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  if(!S.orbits)return;
+  for(const o of orbitDefs){const base=o.rel?sub(o.rel.pos,P):mul(P,-1);let k=o.off*3;
+    for(let j=0;j<o.n*3;j+=3){lineData[k++]=o.pts[j]+base[0];lineData[k++]=o.pts[j+1]+base[1];lineData[k++]=o.pts[j+2]+base[2];}}
+  gl.useProgram(lineProg);gl.bindBuffer(gl.ARRAY_BUFFER,lineBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,lineData);
+  gl.enableVertexAttribArray(LU.p);gl.vertexAttribPointer(LU.p,3,gl.FLOAT,false,0,0);
+  gl.uniformMatrix3fv(LU.uCamT,false,[cam.right[0],cam.up[0],cam.fwd[0],cam.right[1],cam.up[1],cam.fwd[1],cam.right[2],cam.up[2],cam.fwd[2]]);
+  gl.uniform2f(LU.uProj,focalCss/(cssW/2),focalCss/(cssH/2));gl.uniform4fv(LU.uOcc,occ||[0,0,-1,0]);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+  const here=current();
+  for(const o of orbitDefs){const D=scr[o.b.i].D;let al;
+    if(o.rel){const pd=scr[o.rel.i].D;al=.16*sstep(.03,.15,D/o.a)*sstep(8,40,focalCss*o.a/pd);}
+    else al=.20*sstep(.004,.02,D/o.a);
+    if(al<.01)continue;const hi=o.b.i===here;
+    gl.uniform4f(LU.uCol,hi?.38:.93,hi?.84:.90,hi?.78:.84,al*(hi?1.5:1));gl.drawArrays(gl.LINE_LOOP,o.off,o.n);}
+}
+
+/* ---------- labels, strip, readouts ---------- */
+const labelEls=B.map(b=>{const e=document.createElement('button');e.type='button';e.className='label'+(b.parent!==undefined?' moon':'');
+  e.innerHTML='<i></i><span></span><small></small>';e.children[1].textContent=b.name.replace(/^The /,'');e.hidden=true;
+  e.addEventListener('click',()=>{stopTour();flyTo(b.i);});$('labels').appendChild(e);return e;});
+const stripEls=B.map(b=>{const e=document.createElement('button');e.type='button';e.className='go'+(b.parent!==undefined?' moon':'');
+  const c=b.tint.map(v=>Math.round(v*255));e.innerHTML='<span class="dot" style="background:rgb('+c+')"></span>'+b.name.replace(/^The /,'');
+  e.addEventListener('click',()=>{stopTour();hideHint();flyTo(b.i);});$('strip').appendChild(e);return e;});
+function current(){return cam.mode==='orbit'?cam.focus:cam.mode==='travel'?travel.to:nearest()[0];}
+let hereWas=-1;
+function markHere(){const h=current();if(h===hereWas)return;hereWas=h;
+  stripEls.forEach((e,i)=>e.classList.toggle('here',i===h));
+  const e=stripEls[h],st=$('strip');st.scrollTo({left:e.offsetLeft-st.clientWidth/2+e.offsetWidth/2,behavior:reduce?'auto':'smooth'});}
+function updateLabels(){
+  const here=current(),placed=[];
+  const order=LABEL_ORDER;
+  const show=new Array(N).fill(false);
+  for(const i of order){const o=scr[i],b=B[i];
+    if(o.z<=0||o.x<-20||o.x>cssW+20||o.y<60||o.y>cssH-150)continue;
+    if(o.r>34)continue;if(cam.mode==='orbit'&&i===here)continue;
+    if(b.parent!==undefined){const p=scr[b.parent];if(p.z>0&&Math.hypot(p.x-o.x,p.y-o.y)<Math.max(30,p.r+6)&&p.D<o.D)continue;
+      if(p.z>0&&Math.hypot(p.x-o.x,p.y-o.y)<26)continue;}
+    if(placed.some(q=>Math.abs(q.x-o.x)<128&&Math.abs(q.y-o.y)<22))continue;
+    placed.push(o);show[i]=true;}
+  for(let i=0;i<N;i++){const e=labelEls[i];if(show[i]){const o=scr[i];const big=o.r>4;e.hidden=false;e.firstChild.style.opacity=big?0:'';e.style.transform='translate('+(o.x+(big?o.r-6:0)).toFixed(1)+'px,'+o.y.toFixed(1)+'px)';}else if(!e.hidden)e.hidden=true;}
+}
+const LABEL_ORDER=[0,15,14,13,11,6,5,3,2,1,4,12,10,9,8,7];
+const nf0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+function lightTag(s){if(s<0.05)return '';if(s<90)return s.toFixed(1)+' light-sec';if(s<5400)return (s/60).toFixed(s<600?1:0)+' light-min';return (s/3600).toFixed(1)+' light-hr';}
+function lightWords(s){if(s<90)return s.toFixed(1)+' seconds';if(s<5400)return (s/60).toFixed(s<600?1:0)+' minutes';return (s/3600).toFixed(1)+' hours';}
+function fmtLy(mm){const x=mm/9.4607305e9;if(!(x>0))return '0';return x.toFixed(clamp(2-Math.floor(Math.log10(x)),2,12));}
+function fmtDist(mm){const km=mm*1000;if(km<1e6)return nf0.format(km<100?Math.round(km):Math.round(km/10)*10)+' km';
+  if(km<1.5e7)return (km/1e6).toFixed(2)+' million km';return (mm/AU).toFixed(mm/AU<10?3:2)+' AU';}
+function fmtLight(s){if(s<90)return s.toFixed(1)+' s';if(s<5400){const m=Math.floor(s/60);return m+' m '+String(Math.round(s-m*60)).padStart(2,'0')+' s';}
+  const h=Math.floor(s/3600);return h+' h '+String(Math.round((s-h*3600)/60)).padStart(2,'0')+' m';}
+function fmtSpeed(v){if(v<1e-6)return 'holding station';const c=v/LIGHT;if(c<0.01)return nf0.format(v*1000)+' km/s';
+  return (c<10?c.toFixed(2):nf0.format(c))+' × light speed';}
+const dFmt=new Intl.DateTimeFormat(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const tFmt=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+let nameWas='';
+function updateHud(){
+  const h=current(),b=B[h];let kick,t1k='ALTITUDE',t1;
+  if(cam.mode==='orbit'){kick=h===0?'Holding at':'In orbit around';t1=fmtDist(cam.dist-b.r);}
+  else if(cam.mode==='travel'){kick='En route to';t1k='TO GO';const go=Math.max(0,len(sub(cam.pos,b.pos))-travel.d1),lt=lightTag(go/LIGHT);t1=fmtDist(go)+(lt?' · '+lt:'');}
+  else{kick='Free flight, nearest';t1=fmtDist(Math.max(0,len(sub(cam.pos,b.pos))-b.r));}
+  $('kicker').textContent=kick;$('t1k').textContent=t1k;$('t1').textContent=t1;
+  const fact=cam.mode==='travel'?travel.note:b.fact;
+  if(fact!==nameWas){nameWas=fact;$('name').textContent=b.name;$('fact').textContent=fact;}
+  for(let i=0;i<N;i++)if(!labelEls[i].hidden)labelEls[i].lastChild.textContent=lightTag(scr[i].D/LIGHT);
+  const so=Music.on;$('t5k').hidden=$('t5').hidden=!so;
+  if(so){const tn=Music.tone(h);$('t5').textContent=tn.f.toFixed(1)+' Hz, '+(h===0?'spin':b.parent!==undefined?'orbit':'year')+' +'+tn.oct+' oct';}
+  if(!$('timePanel').hidden){syncWhen(false);$('rate').classList.toggle('live',isLive());}
+  const ds=len(cam.pos);$('t2').textContent=fmtDist(ds);$('t4').textContent=fmtLight(ds/LIGHT)+' old';
+  $('t3').textContent=cam.mode==='orbit'?'holding station':fmtSpeed(S.speed);
+  const dt=new Date(S.simMs);$('date').textContent=dFmt.format(dt);$('time').textContent=tFmt.format(dt);
+}
+
+/* ---------- music: each world drones on its own orbit, raised by whole octaves until it can be heard ---------- */
+const Music=(()=>{
+  const PERIOD=[25.38,87.969,224.701,365.256,27.321661,686.980,4332.59,1.769138,3.551181,7.154553,16.689018,10759.22,15.945421,30688.5,60182,90560]; // days
+  const COLD=[0,1,0,0,1,1,0,1,1,0,1,0,1,1,1,1];
+  const SCALE=[[1,9/8,5/4,3/2,5/3],[1,6/5,4/3,3/2,9/5]]; // just-intonation pentatonics, major and minor
+  let ac=null,master,bus,bellBus,an,voices=[],on=false,world=4,tonic=136.1,timer=0,nextChord=0,nextBell=0;
+  function tone(i){const b=B[i],lo=i===0?82:b.r>20?98:b.parent!==undefined?165:130;let f=1/(PERIOD[i]*86400),oct=0;while(f<lo){f*=2;oct++;}return {f,oct};}
+  function build(){
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    master=ac.createGain();master.gain.value=0;
+    const comp=ac.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=4;comp.attack.value=.02;comp.release.value=.4;
+    an=ac.createAnalyser();an.fftSize=2048;master.connect(comp);comp.connect(an);an.connect(ac.destination);
+    bus=ac.createGain();
+    const n=Math.floor(ac.sampleRate*4.5),ir=ac.createBuffer(2,n,ac.sampleRate);
+    for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6);}
+    const verb=ac.createConvolver();verb.buffer=ir;const wet=ac.createGain();wet.gain.value=.5;const dry=ac.createGain();dry.gain.value=.55;
+    bus.connect(dry);dry.connect(master);bus.connect(verb);verb.connect(wet);wet.connect(master);
+    // Four held voices. A voice never slides in pitch: to move, it fades to silence, steps to the new note, and fades back in.
+    for(let v=0;v<4;v++){
+      const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=900;f.Q.value=.4;
+      const o1=ac.createOscillator(),o2=ac.createOscillator();o1.type='triangle';o2.type='sine';
+      const g1=ac.createGain(),g2=ac.createGain();g1.gain.value=.5;g2.gain.value=.6;o1.connect(g1);g1.connect(f);o2.connect(g2);g2.connect(f);
+      const env=ac.createGain();env.gain.value=0;f.connect(env);
+      const g=ac.createGain();g.gain.value=[.40,.32,.27,.13][v];env.connect(g);
+      if(ac.createStereoPanner){const pn=ac.createStereoPanner();pn.pan.value=[0,-.45,.45,.2][v];g.connect(pn);pn.connect(bus);}else g.connect(bus);
+      const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.04+.021*v;lg.gain.value=g.gain.value*.18;lfo.connect(lg);lg.connect(g.gain);
+      for(const o of [o1,o2,lfo])o.start();
+      voices.push({o1,o2,f,env,ratio:0});
+    }
+    bellBus=ac.createGain();bellBus.connect(bus);
+    const dl=ac.createDelay(1.5),fb=ac.createGain();dl.delayTime.value=.46;fb.gain.value=.36;bellBus.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(bus);
+  }
+  function pick(v){const sc=SCALE[COLD[world]],r=()=>sc[Math.floor(Math.random()*5)];
+    return v===0?1:v===1?(Math.random()<.6?sc[3]:sc[2]):v===2?r()*2:r()*4;}
+  // step voice v to a new note: out over `out` seconds starting at `at`, then in over `inn`
+  function move(v,at,out,inn){const V=voices[v];let r=pick(v);if(v>1&&r===V.ratio)r=pick(v);V.ratio=r;
+    let f=tonic*r;while(f>880)f/=2; // keep the held notes out of the piercing range
+    const t0=Math.max(at,ac.currentTime),t1=t0+out;
+    V.env.gain.cancelScheduledValues(t0);V.env.gain.setTargetAtTime(0,t0,out/4);
+    V.o1.frequency.setValueAtTime(f,t1);V.o2.frequency.setValueAtTime(f+.3,t1); // a fixed 0.3 Hz apart: a slow shimmer at every pitch
+    V.f.frequency.setValueAtTime(Math.min(f*3+400,3200),t1);
+    V.env.gain.setTargetAtTime(1,t1,inn/3);}
+  function bell(){const sc=SCALE[COLD[world]];let f=tonic*sc[Math.floor(Math.random()*5)]*(Math.random()<.5?4:8);while(f>2200)f/=2;
+    const t=ac.currentTime,o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),g2=ac.createGain();
+    o.frequency.value=f;o2.frequency.value=f*2;g2.gain.value=.18;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.15,t+.04);g.gain.exponentialRampToValueAtTime(.0001,t+4.2);
+    o.connect(g);o2.connect(g2);g2.connect(g);g.connect(bellBus);o.start(t);o2.start(t);o.stop(t+4.4);o2.stop(t+4.4);}
+  function tick(){if(!on)return;const t=ac.currentTime;
+    if(t>nextChord){move(1+Math.floor(Math.random()*3),t,3,4.5);nextChord=t+11+Math.random()*8;}
+    if(t>nextBell){bell();nextBell=t+2.5+Math.random()*6;}}
+  return {
+    get on(){return on;},tone,probe:()=>an,notes:()=>voices.map(V=>+V.o1.frequency.value.toFixed(2)),
+    toggle(){
+      if(!ac){try{build();}catch(e){console.error(e);return false;}}
+      const t=ac.currentTime;master.gain.cancelScheduledValues(t);
+      if(on){on=false;master.gain.setTargetAtTime(0,t,.3);clearInterval(timer);setTimeout(()=>{if(!on)ac.suspend();},1600);}
+      else{on=true;ac.resume();master.gain.setTargetAtTime(.85,t,1.2);nextChord=t+12;nextBell=t+3;timer=setInterval(tick,250);}
+      return on;},
+    // a new world: the old chord dissolves voice by voice and the new one gathers, with no slide between them
+    setWorld(i,sec){world=i;tonic=tone(i).f;if(!ac)return;const t=ac.currentTime,k=clamp(sec/8,.25,1);
+      for(let v=0;v<4;v++)move(v,t+v*.7*k,2*k,3.5*k);nextChord=t+14;},
+    hush(h){if(ac&&on){if(h)ac.suspend();else ac.resume();}}
+  };
+})();
+
+/* ---------- input ---------- */
+const ptr=new Map();let pinch=0,dragSum=0,downT=0;
+function hideHint(){$('hint').classList.add('gone');}
+function stopTour(){if(S.tour){S.tour=false;$('tour').setAttribute('aria-pressed','false');$('tour').textContent='Grand tour';}}
+function zoom(k){S.idle=0;
+  if(cam.mode==='orbit'){const b=B[cam.focus];cam.dist=clamp(cam.dist*k,b.r*1.12,1.2e7);}
+  else if(cam.mode==='free'){const [ni]=nearest();const a=Math.max(len(sub(cam.pos,B[ni].pos))-B[ni].r,B[ni].r*.02);cam.pos=add(cam.pos,mul(cam.fwd,a*(1-k)));keepOut();}}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptr.size===1){dragSum=0;downT=performance.now();}pinch=0;S.idle=0;});
+cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;S.idle=0;
+  if(ptr.size===1){dragSum+=Math.abs(dx)+Math.abs(dy);if(dragSum>6){hideHint();stopTour();}
+    if(cam.mode==='orbit'){cam.az-=dx*0.006;cam.el=clamp(cam.el+dy*0.006,-1.5,1.5);}
+    else if(cam.mode==='free'){cam.yaw+=dx/focalCss;cam.pitch=clamp(cam.pitch+dy/focalCss,-1.55,1.55);}}
+  else if(ptr.size===2){const [a,b]=[...ptr.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0&&d>0)zoom(pinch/d);pinch=d;hideHint();stopTour();}});
+function up(e){if(!ptr.has(e.pointerId))return;const p=ptr.get(e.pointerId),was=ptr.size;ptr.delete(e.pointerId);pinch=0;
+  if(was===1&&dragSum<8&&performance.now()-downT<450){let best=-1,bd=Infinity;
+    for(let i=0;i<N;i++){const o=scr[i];if(o.z<=0)continue;if(Math.hypot(o.x-p.x,o.y-p.y)<Math.max(o.r,22)&&o.D<bd){bd=o.D;best=i;}}
+    if(best>=0){stopTour();hideHint();flyTo(best);}}}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();hideHint();stopTour();zoom(Math.exp(e.deltaY*0.0015));},{passive:false});
+function bindThrust(el,dir){const on=e=>{e.preventDefault();stopTour();hideHint();enterFree();S.thrust=dir;el.classList.add('on');try{el.setPointerCapture(e.pointerId);}catch(_){}};
+  const off=()=>{if(S.thrust===dir)S.thrust=0;el.classList.remove('on');};
+  el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off);
+  el.addEventListener('contextmenu',e=>e.preventDefault());}
+bindThrust($('fwd'),1);bindThrust($('back'),-1);
+addEventListener('keydown',e=>{if(e.repeat)return;const k=e.key.toLowerCase();
+  if(k==='w'||k==='arrowup'){stopTour();enterFree();S.thrust=1;$('fwd').classList.add('on');}
+  if(k==='s'||k==='arrowdown'){stopTour();enterFree();S.thrust=-1;$('back').classList.add('on');}});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(['w','s','arrowup','arrowdown'].includes(k)){S.thrust=0;$('fwd').classList.remove('on');$('back').classList.remove('on');}});
+function isLive(){return S.rate===LIVE&&S.sync;}
+function rateLabel(){return S.rate===LIVE&&!isLive()?'Real speed':RATES[S.rate][1];}
+function syncRate(){const t=rateLabel();$('rateTxt').textContent=t;$('speedOut').textContent=t;$('speed').value=S.rate;$('rate').classList.toggle('live',isLive());}
+function syncWhen(force){const el=$('when');if(!force&&document.activeElement===el)return;
+  el.value=new Date(S.simMs-new Date(S.simMs).getTimezoneOffset()*60000).toISOString().slice(0,16);}
+function setTime(ms,rate){S.simMs=clamp(ms,T_MIN,T_MAX);if(rate!==undefined)S.rate=rate;S.sync=Math.abs(S.simMs-Date.now())<2000;updateBodies(S.simMs);syncRate();syncWhen(true);updateHud();}
+function view(i,dir,k){stopTour();lockOrbit(i,dir,B[i].r*k);markHere();Music.setWorld(i,2);}
+const JUMPS=[
+  ['Now',()=>setTime(Date.now(),LIVE)],
+  ['Solar eclipse, 12 Aug 2026',()=>{setTime(Date.UTC(2026,7,12,17,18),8);view(3,norm(add(norm(sub(B[4].pos,B[3].pos)),[0,0,.35])),3.6);}],
+  ['Lunar eclipse, 3 Mar 2026',()=>{setTime(Date.UTC(2026,2,3,10,40),8);view(4,norm(sub(B[3].pos,B[4].pos)),4.2);}],
+  ['Apollo 11 lands, 20 Jul 1969',()=>{setTime(Date.UTC(1969,6,20,20,17),LIVE);view(4,norm(sub(B[3].pos,B[4].pos)),4.2);}],
+  ['Saturn, rings wide open, 2017',()=>{setTime(Date.UTC(2017,9,15),LIVE);view(11,arrival(11)[0],6.4);}]
+];
+JUMPS.forEach(([t,f])=>{const e=document.createElement('button');e.type='button';e.className='chip';e.textContent=t;e.addEventListener('click',()=>{hideHint();f();});$('jumps').appendChild(e);});
+function openTime(o){$('timePanel').hidden=!o;$('helm').style.visibility=o?'hidden':'';if(o){syncRate();syncWhen(true);}}
+$('rate').addEventListener('click',()=>openTime($('timePanel').hidden));
+$('whenBtn').addEventListener('click',()=>openTime($('timePanel').hidden));
+$('tpClose').addEventListener('click',()=>openTime(false));
+$('speed').addEventListener('input',e=>{S.rate=+e.target.value;S.sync=Math.abs(S.simMs-Date.now())<2000;syncRate();});
+$('when').addEventListener('change',e=>{const ms=new Date(e.target.value).getTime();if(Number.isFinite(ms))setTime(ms);});
+$('sound').addEventListener('click',()=>{const on=Music.toggle();$('sound').setAttribute('aria-pressed',String(on));if(on)Music.setWorld(current(),1.5);});
+document.addEventListener('visibilitychange',()=>Music.hush(document.hidden));
+$('orbits').addEventListener('click',()=>{S.orbits=!S.orbits;$('orbits').setAttribute('aria-pressed',String(S.orbits));});
+$('tour').addEventListener('click',()=>{hideHint();if(S.tour){stopTour();return;}S.tour=true;S.tourT=0;$('tour').setAttribute('aria-pressed','true');$('tour').textContent='Stop tour';
+  flyTo(cam.mode==='orbit'?(cam.focus+1)%N:0);});
+addEventListener('resize',resize);
+
+/* ---------- run ---------- */
+let last=0,hudT=0,slow=0;
+function frame(now){
+  const dt=Math.min(0.1,(now-last)/1000||0.016);last=now;S.idle+=dt;
+  S.simMs=S.sync&&S.rate===LIVE?Date.now():clamp(S.simMs+dt*1000*RATES[S.rate][0],T_MIN,T_MAX);
+  {const Tn=daysJ2000(S.simMs)/36525;if(Math.abs(Tn-orbitsT)>0.05)refreshOrbits(Tn);}
+  updateBodies(S.simMs);stepCamera(dt);draw(now/1000);updateLabels();
+  hudT+=dt;if(hudT>0.12){hudT=0;updateHud();markHere();}
+  if(dt>0.034){if(++slow>45&&adapt>0.5){adapt=Math.max(0.5,adapt*0.85);slow=0;resize();}}else slow=Math.max(0,slow-2);
+  requestAnimationFrame(frame);
+}
+function start(saved){
+  if(!gl){$('fail').style.display='grid';return;}
+  try{initGL();}catch(err){$('fail').style.display='grid';$('fail').textContent='The renderer failed to start: '+err.message;console.error(err);return;}
+  resize();updateBodies(S.simMs);
+  if(saved&&saved.focus>=0&&saved.focus<N){cam.focus=saved.focus;cam.az=saved.az;cam.el=saved.el;cam.dist=saved.dist;placeOrbit();}
+  else{const [v,d]=arrival(4);cam.pos=add(B[4].pos,mul(v,d));lockOrbit(4,v,d);}
+  markHere();updateHud();
+  window.claude?.hot?.snapshot?.(()=>({focus:current(),az:cam.az,el:cam.el,dist:cam.mode==='orbit'?cam.dist:B[current()].r*4}));
+  requestAnimationFrame(frame);
+}
+const LAND="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJ///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/+AAAAAAAAAAAADvrm/////9gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////vYAAAAAAAAf9/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwf/////////wAAAAfg/v/////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAR///////////8Af/5gf/B//////+f/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////8gD///v/////////n//+H8AA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF///////////8AP//////////////////n/f/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAn4P/v//7/////wD///////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8DAPAAAAAAAAAAAAwD+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAd/8Bz/dwP////gH//////////////////////3wAAAAAAAAAAAAAAAAAAAAAAAAAAAACE+AIPB/nAAAAAAAAAAAAAD/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///uAA//////AP///////////////////////8AAAAAAAAAAAAAAAADAxAAAAAAAAAAAYAcAfgAAAAAAAAAAAAAAAf/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgf///8/+f////4AAb////////////////////x8AAAAAAAAAAAAAAAGD///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP5/7gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///3v/////AAAB/////////////////////4AAAAAAAAAAAAAB/OfgP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4AAAAH///P//9GAAAAP/////////////////////gAAAAAAAAAAAAAH/8/gAeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/8FgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL/AAAH//+dn///IAAf//////////////////////4AAAAAAAAAAAAAAH///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/x/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+AAn/wfAD//H/////gD///////////////////////8AAAAAAAAAAAAAABH8//DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAAvg/wB4w/////4B////////////////////////gQAAAAAAAAAAAAAAGH/wegAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADP+AAAHPAnAAAGH9//AAAf//////////////////////98AAAAAAAAAAAAAAAH/8AfgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAf4AGAAAAfwHA/L//8AAADQf////////////////////+gAAAAAAAAAAAAAAAP/wDvAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/wAAAAGAAAAAAAB///+AAAB////////////////////////8AAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//gAAYAAAAAf8AT/////gAAF//////////////////////3BwAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAAAH8AAAAAAAAAAAAAAA//+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/5w4AHwAcE/wf//d99sPgAAAB//////////////////////zCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/gAAAAAAAAAAAAAAP/////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfcAf/APgA8//gAPwAAAAAAAAAB6QAH//////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//gAAAAAAAAAAAA2h///////gAAAAAAAAAAAwIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHnv/gP/AP/8AAP8AA74AAAAAAAAAA//////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//8AAAAAAAAAAAAB//////////AAAAAAAAAAAf9/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////4QAfgfh/////+AAAAAAAAAA//////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//AAAAAAAAAAAAB///////////4AAAAAAAAAAj///w2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbC/9/jgB+D/D/////4AAAAAAAAAB/////////////////4GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/gAAAAAAAAAAAB////////////AAAAAAAAAAAH//+A/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/4AAAAAAC8F+//7/AAAAAAAAAAA/////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/wAAAAAAAAAAAC////////////AAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/4AAAAAAAAAAAAD//////////+DwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///AAAAAAAAHAf/gAAAAAAAAAAAAAAAD///////////////+4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf+AAAAAAAAAAAAAH//////////EAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///gAAAHwAf/D//AP8Dz3AAAAAAAAAAH//////////////z/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/gAAAAAAAAAAAD///////////gf8HwAADgAAAAAAB+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///8YAAEvgB/wP/4H+P/v/wAAAAAAAAAP//////////////8gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAB4AAAB////////////Qf///+AAf/8AAAAAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//5/zAw/4Dh/o/+A/z//v/gAAAAAAAAC//////////////7+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/AAAAAAGAEADD///////////7//////99//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//4///hx/AH//x8AH/P/+B+AAAAAAAAAH//////////////n4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAD/4GAAP//////////////////////gAAAAB/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/+H////n+AB//HgAf8X/z3/AAAAAAAAAH//////////////xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/AAAAAAP/gYP4D//////////////////////AAAAD////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//w/////P8AB/4YAD/5/////gAAAAAAAA/f/////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/8AAAAAB/8PHP+H/////////////////////wAAAAD////4AAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAP+A//////4AB4D8AP/5/////nAAAAAAADw//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG/4AAAAAP/j8f//z/////////////////////wDgeXP////gAAAAAAAAAAAAAP4AAAAAAAAAeAAAAAAAAAAAAAAAYAA//////gAAA/8AQ///////+AAAAAAAAW////////////4/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC/wAAAAH//H8L/8f/////////////////////gf////////8AAAAAAAAAAAAHAAAAAAAAACH3vgAAAAAAAAAAAAAAAP//////AAAD/wA////////+AAAAAAAAA///////////fx/AAAAAAAAAAAAAAAAAAAAAA5fgAAAAAAAAAAB/4AAAA//+H///9//////////////////////z/////////8//+AAAAAAAAAAAAAAAAAAA////EwAAAAAAAAAYAAAAAAB////wAAP/wA////7////4AAAAAAP5///////////8BkAAAAAAAAAAAAAAAAAAAAD/d/4AAAAAAAAAAAAAAAAB//4f///7///////////////////////////////////+AAAAAAAAAAAAAAAAAB///////4AAAAAAAR4AAAAP//////+AA//gAD///x////MAAAAAD5///////////9/wAAAAAAAAAAAAAAAAAAABB7///AAAAAAAAAAAAAHAAAH//D////////////////////////////////////////4AAAAAAAAAAAAAAAAA//////////gAAAB9vww8AB//////+oBA/4AAB8wUF////4AAAAAP8n////////////wAAAAAAAAAAAAAAAAAAAdf///6OAAAAAAAAAAAADYAA//+f////////////////////////////////////////gAAB8f/+AAAAAAAAAD///////////gB8///jn/AB////3/sAPyP/gAH/ACJ////gAAAAAHh////////////4AAAAAAAAAAAAAAAAAAAb//////8AAAAAAA4AAAAD/4Af/4////////////////////////////////////////////+A///4AAAAAAAA////////////wf///////8AB//+B/wH/g/8cAP/AQD///wAAAAAAAB///////////8AAAAAAAAAAAAAAAAAAAA////////+AAAAAH4AAAAH/+A//ABf//////////////////////////////////////////+D///+4AAAAAH////////////////////////H/8HwAAB/A/78B/+AAh///AAAAAAAAf//////////+AAAAAAAAAAAAAAAAAAAPv/////////gAAAAIAOAD4///g//D8f////////////////////////////////////////////////8AAAAAf////////////////////////AAH7gAAHAP/vwP/AAAA///gAAAAAB///////////4AAAAAAAAAAAAAAAAAAABL//////////gAB+AAN4f/v///3/+P8//////////////////////////////////////////////////AAAAAP///////////////////////AAAD/8AA/n//+E/8AAfsf//gAAAAAPn////////4AAAAAAAAAAAAAAAAAAAAAA///////////8AD8AP//////////wf3//////////////////////////////////////////////////gAAAAP///////////////////////+/8f////c///4P/8AD+A///+AAAAB/////////8AAAAAAAAAAAAAAAAAAAAAAP///////////8AeAP//////////+D/v//////////////////////////////////////////////////gAAAAP/////////////////////////+/////5///7//4AHgD///8AAAAH/////////gAAAAAAAAAAAAAAAAAAAAAB////////////4BwD///////////wf///////////////////////////////////////////////////+fAAAAG/////////////////////////7///////////+AAAAf////wAAAf////////8AAAAAAAAAAAAAAAAAAAAAAf////////////gDwP//////////8D////////////////////////////////////////////////////5/gAAADf////////////////////////////////////gAAAH/////gAAA/////////AAAAAAAAAAAAAAAAAAAAAAD/////////D//8AP///////////7h///////////////////////////////////////////////////////wAHwH///////////////////////////////////jAAAAB//+H/4AAAH////////AAAAAAYAAcAAAAAAAAAAAAAf/////////gH/B9/////////////P//////////////////////////////////////////////////4///+AH////////////////////////////////////f+JAAAAH//+D/gAAAH///////wAAAAAH4n/8AAAAAAAAAAAAD//////////gAA//////////////////////////////////////////////////////////////////x3//gB/////////////////////////////////////PnAAAAAP//wPwAAAAP/////4AAAAAAA/n//+AAAAAAAAAAAAf////Af///+AAf/////////////////////////////////////////////////////////////////+AD/wAA/////////////////////////////////////8fgAAP////wPAAAAAf/////AAAAAAAAH///4AAAAAAAAAAAD////gA////wAA//////////////////////////////////////////////////////////////////wAH/AAD//v//////////////////////////////////x/wAD/////wAAAAAA/////wAAAAAAAL////gAAAAAAAAAAA////8AP////g8B/////////////////////////////////////////////////////////////////+AAB4AABww//////////////////////////////////8P/4AP7////4AAAAADv////gAAAAAAAB///4AAAAAAAAAAAH////4B////+B//////////////////////////////////////////////////////////////////4AAAAAAAAAD//////////////////////////////////gf/wAAAP///gAAAAAH////8AAAAAAAAH//4AAAAAAAAAAAB/////Af/////g//////////////////////////////////////////////////////////////////8AAAAAAAAAH/////////////////////////////////AP/H4AAAP///AAAAAAP////wAAAAAAAAD/4AAAAAAAAAAAAP////4H//////3//////////////////////////////////////////////////////////////////wAAAA+AAAL/////////////////////////////////wADwAAYAAH+P+AAAAAA////+AAAAAAAAAAcAAAAAAAAAAAAPX///4B//////////////////////////////////////////////////////////////////////////gAAAAEAA7//////////////////////////////////AAAAAAAAAf/PwAAAAAA////wAAAAAAAAAAAAAAAAAAAAAAB////+Af//////////////////////////////////////////////////////////////////////////AAAAAAAH//////////////////////////////////gAAA+AAAAAb+CAAAAAAB///8AAAAAAAAAAAAAAAAAAAAAAA/////gD//////////////////////////////////////////////////////////////////////////+AAAAAAA//////////////////////////////////4AAAHgAPgIAD+CAAAAAAH///wAAAAAAAAAAAAAAAAAAAAAAP////8AP//////////////////////////////////////////////////////////////////8P/////AwAAAAAAH/////////////////////////////////+AAAAAAw//4AAcAAAAAAAH///AAAAAAAAAAAAAAAAGAAAAAH/////wAf//////////////////////////////////////////////////////////////////x/////gAAAAAAAA//////////////////////////////////wAAAAAAD//8AADAAAAAAAP//8AAAAAAAAAAAAAAAAAAAAAA/////+AB////////////////////////////////////////////////////////////////wD/P////AAAAAAAAAD/////////////////////////////////+AAAAAAAH//wAAEAAAAAAAf//gAAAAAAAAAAAAAAAAAAAAAD/////4AH///////////////////////////////////////////////////////////////8Afg////wAAAAAAAAAD//////h//////////////////////////wAAAAAAA///+AAAAAAAAAAf/+AAAAAAAAAAAAAAAAAAAAAAP/////gAf///////////////////////////////////////////////////////////////AA4H///8AAAAAAAAAAPf////4/wP///////////////////////+AAAAAAAB///8AAAAAAAAAAB/wAAAAAAAAAAAAAAAAAAAAAAf/////AD///////////////////////////////////////////////////////////////4AAB////AAAAAAAAAAMf/////n/gD///////////////////////4AAAAAAAH///wAGAAAAAAAAA+AAAAAAAAAAAAAAAAAAACAAB//////CD/8A///////////////////////////////////////////////////////////8AAAf/YBgAAAAAAAAAB4ef///8/gAAA//////////////////////AAAAAAAAP///AA4AAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAH//////ABgABf//////////////////////////////////////////////////////////gAAH8wAAAAAAAAAAAAAAA///+B4AAAAH////////////////////8AAAAAAAB///8ADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////4AAAg/////////////////////////////////////////////////////////w/+AAB/AAAAAAAAAAAAAAAAH///wOAAAAAH////////////////////wAAAAAAAP///4AfgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/3///AAD////////////////////////////////////////////////////////AEAAP+AAf8AAAAAAAAAAAAAAAAO///wAAAAAAH////////////////////gAAAAAAB////4D/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/4P//wACf///////////////////////////////////////////////////////wAAADgAAD/jAAAAAAAAAAAAAAAAAQ/8AAAAAAAH////////////////////4AAAAAAH////w/+AAAAAAAAAAAAAAAAAAAAAAAAAAAPgAAAP/A//8AAd///////////////////////////////////////////////////////8AAAAAAAAf8AAAAAAAAAAAAAAAAAAD/jgAAAAAAD9///////////////////wAAAAAAD//////8AAAAAAAAAAAAAAAAAAAAAAAAAAx8AAAAHwB//wADA///////////////////////////////////////////////////////AAAAAAAAH/gAAAAAAAAAAAAAAAAAAPwcAAAAAAAP7///////////////////AAAAAAAH//////8AAAAAAAAAAAAAAAAAAAAAAAAAAPAAAAAAAH//BAAH//////////////////////////////////////////////////////4AAAAAAAD/+wAAAAAAAAAAAAAAAAAB8P4AAAAAAANv//////////////////+AAAAAAAP//////wAAAAAAAAAAAAAAAAAAAAAAAAAG/+AAAAAMP/4IA4f/////////////////////////////////////////////////////+AAAAAAAA///AAAAAAAAAAAAAAAAAAfg+AAAAAAAAc///////////////////54AAAAAA///////gAAAAAAAAAAAAAAAAAAAAAAAAAH/wAAAAHwf/ggHx//////////////////////////////////////////////////////gAAAAAAAD//4AAAAAAAAAAAAAAAAAH4AAAAAAAAABv////////////////////+AAAAAD///////AAAAAAAAAAAAAAAAAAAAAAAAAAf+AAAAA+A//AA///////////////////////////////////////////////////////8AAAAAAAA///gAAAAAAAAAAAAAAAAB8AAAAAAAAAACv/////////////////////AAAAgP//////4AAAAAAAAAAAAAAAAAAAAAAAAAD/wAAAAH+D/wAD///////////////////////////////////////////////////////gAAAAAAAH///AAAAAAAAAAAAAAAAAfgAAAAAAAAAAA3////////////////////+AAAGA///////wAAAAAAAAAAAAAAAAAAAAAAAAAD+AAAAAfwfwAAP//////////////////////////////////////////////////////4AAAAAAAAf//kAAAAAAAAAAAAAAAAfgAAAAAAAAAAABr/////////////////////gAAAH///////wAAAAAAAAAAAAAAAAAAAAAAAAAr/AAAAB8PcAAA//////////////////////////////////////////////////////+AAAAAAAAB//8AAAAAAAAAAAAAAAADAAAAAAAAAAAAAPf/////////////////////wAAB////////AAAAAAAAAAAAAAAAAAAAAAAAAAP+AAAAD+5AAAD//////////////////////////////////////////////////////gAAAAAAAAP//wAAAAAAAAAAAAAAACAAAAAAAAAAAAAAcf//////////////////////wAf////////wAAAAAAAAAAAAAAAAAAAAAAAP4/8AAAAGIAIAAP/////////////////////////////////////////////////////4GAAAAAAAAf//gAAAAAAAAAAAAAAB4AAAAAAAAAAAAAAAf//////////////////////AP/////////8AAAAAAAAAAAAAAAAAAAAAAA/wP4AAAAcMAAeH//////////////////////////////////////////////////////gAAAAAAAAB//+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////////////////8A//////////wAAAAAAAAAAAAAAAAAAAAAAz/A/4AAAB/HAP////////////////////////////////////////////////////////4AAAAAAAAH/8AAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAeH//////////////////////wB/////////vgAAAAAAAAAAAAAAAAAAAAAD/wA/gAAAD//P/////////////////////////////////////////////////////////o+AAAAAAAf/gAAAAAAAAAAAAAABAAAAAAAAAAAAAAAA4f//////////////////////AH////////5/wAAAAAAAAAAAAAAAAAAAAAP/AH/AAAO/////////////////////////////////////////////////////////////n8CAAAAAA/+AAAAAAAAAAAAAADAAAAAAAAAAAAAAAABg//////////////////////8Af//////////gAAAAAAAAAAAAAAAAAAAAA/+H/+AAP///////////////////////////////////////////////////////////////94AAAAAD/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAf/////////////////////zA//////////+AAAAAAAAAAAAAAAAAAAAAB/4P/3AA////////////////////////////////////////////////////////////////zgAAAAAP4AAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAEB//////////////////////wD//////////8AAAAAAAAAAAAAAAAAAAAAP/A//+Ab////////////////////////////////////////////////////////////////fAAAAAAfgAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAB//////////////////////AH//////////wAAAAAAAAAAAAAAAAAAAAA/0H//4D////////////////////////////////////////////////////////////////94AAAAAB+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////A//////////8AAAAAAAAAAAAAAAAAAAAAH4B///Af////////////////////////////////////////////////////////////////3gAAAAAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////////+L//////////IAAAAAAAAAAAAAAAAAAAAAEAAf/wC////////////////////////////////////////////////////////////////+PAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////////////////////+DgAAAAAAAAAAAAAAAAAAAAAAAD//w/////////////////////////////////////////////////////////////////wcAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGf///////////////////////////////weAAAAAAAAAAAAAAAAAAAAAAAAf/If/////////////////////////////////////////////////////////////////D4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////8DwAAAAAAAAAAAAAAAAAAAAAAADwAD/////////////////////////////////////////////////////////////////8PgAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf3///////////////////////////AAAAOAAAAAAAAAAAAAAAAAAAAAAAAQAAP/////////////////////////////////////////////////////////////////w+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfP//////////////////////////4B4AB+AAAAAAAAAAAAAAAAAAAAAAAAAAH//////////////////////////////////////////////////////////////////D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/H//////////////////////////AB4AP+4AAAAAAAAAAAAAAAAAAAAAAAAY//////////////////////////////////////////////////////////////////4PwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfP/////////////////////////g/gAA//wAAAAAAAAAAAAAAAAAAAAAAAB///////////////////////////////////////////////////////////////////g4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAef////////////////////////4f+AAH/+AAAAAAAAAAAAAAAAAAAAAAAPH//////////////////////////////////////////////////////////////////+DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJ/////////////////////////v/wAAf/8AAAAAAAAAAAAAAAAAAAAAAB////////////////////////////////////////////////////////////////////wMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////////////9/wAAH//gAAAAAAAAAAAAAAAAAAAAAAH///////////////////////////////////////////////////////////////////+AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////////////v/8AAI//wAAAAAAAAAAAAAAAAAAAAAAB///////////////////////////////////////////////////////////////////wDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////////////////////7//gAAABPAAAAAAAAAAAAAAAAAAAAAAAB//////////////////////////////////////////////////////////////////+AOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////////////////////////+QBAAY8AAAAAAAAAAAAAAAAAAAAAAAD//////////////////wf//////////////////////////////////////////////wA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////////////////////////9AMAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////////////H/wP//////////////////////////////////////////////+AGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////////////////544AAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////4f8Af//////////////////////////////////////////////4AIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////////////////////////////5HgAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////////AHgD///////////////////////////////////////////////AAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////x///////4B/Af//////////////////////////////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////////////////////8L+AAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////+H///////AB/3//////////////////////////////////////////////+AAYAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////////////////////+D/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////4D//////8AHwP//////////////////////////////////////////////wABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////////////////////A+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////gH//////AAIAP/////////////////////////////////////////////+AAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////////////wDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////D/Af/////4AAAAH/////////////////////////////////////////////wAAfwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////////////4AOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////gH+A//////gAAAAP////////////////////////////////////////////+AAD/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/sH//n4AP+Af////+AAAAAP////////////////////////////////////////////wAAP/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////4AAA/4Af////gAAAAAP//////////////////////////////////////////z8AAH/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////gAAh/wAf///+AAAAAAP/////////////////////////////////////////+AAAA/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////+AAOB/gAf///4AAAAAA//////////////////////////////////////////wAAACBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////4AAYD/gA////wAAEAAB/////////////////////////////////////////8AAAAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////AABgH/wA////AA/4AAH/////////////////////////////////////////gAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////wAAAAH/AH////AP/6AB/////////////////////////////////////////+AAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////////////sAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////4AAAYAD/gf/+/B////Pf/////////////////////////////////////////4AAAAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////AAAHwAD/h//AoH///////////////////////////////////////////H///AAAAA+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///4AAAOAAHxH/AB////////////////////////////////////////////4f//wAAAAD4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////AIAA8AAGAH+AH///////////////////////////////////////////8D//8AAAAAPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///4BwADgAAcAf4Af///////////////////////////////////////////geA/gAAAAA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////dAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////gAAAMAAA4A/gC///////////////////////////////////////////uAgB+AAAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////////9wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////AAAAAAACAB/gD//////////////////////////////////////////+AEAP8AAAAAPgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////////3gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///4AAAAAAAYAD/gf//////////////////////////////////////////4AAA/4AAAAB+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////sAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///AAAAAAEPAAHfA///////////////////////////////////////////wAAH/wAAABHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////+gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///8AAAAAB/gAA/AB///////////////////////////////////////////4QAB/gAAAB+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///AAAAAAA+AAA6AD///////////////////////////////////////////D4AD+AAAAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMf/4AAAADgA4AAHgAP////////////////////////////////////////////4AP8AAAT/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/6AAPz//gAgAABAAH4/3f///////////////////////////////////////4AB/wAAB/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAf///8AAAAAAAAHg+D////////////////////////////////////////AAD/AAAP/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////wAAAAAAAEAAAP///////////////////////////////////////wAAP8AAB//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAH/////gAAAAAAAAAAA///////////////////////////////////////+AAA/wAAn/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwQ/////+AAAAAB+AAAOD///////////////////////////////////////wAAH/AH///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////4AAAAAAQAAD4P//////////////////////////////////////+AAAfgA///QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAA///////////////////////////////////////8AAA4AP8eAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////4AAAAAAAAAAAH///////////////////////////////////////8AAAAD+14AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////gAAAAAAAAAAAf///////////////////////////////////////4AAAAJPuAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////gAAAAAAAAAAB////////////////////////////////////////gAAADx8QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAP////////////////////////////////////////AAAAfmAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////kAAAHAAAAAA////////////////////////////////////////8AAABeQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////+AAD/AAAAAH////////////////////////////////////////wAAAD4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////AAf/AAAAAf////////////////////////////////////////wAAAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////////8AB//gAAAB/////////////////////////////////////////gAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD4f//////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////4AH//8ADAP////////////////////////////////////////8AAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHg///////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////+Af//+B/P/////////////////////////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPD//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////B///////////////////////////////////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8H///////////tf/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////////////+P///////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwf/////////+gA9/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////////////////////+H/////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHg////////+P+AAB+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////9///////wf/////////////////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHT////////AD8AAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////////////////////8A/////////////////////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOP///////4AAAAAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////////////////////v//////4B/////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcP//////+AAAAAAfgAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAA////////////////////+d//////wH/////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4f//////gAAAAAB+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAH////////////////////93//////AP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHg//////8AAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQH/////////////////////7P/////+A/////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/B//////gAAAAAAfgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////wf/////4Af///////////////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB+D/////+AAAAAAB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////A//////wA////////////////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8H/////4AAAAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////////+D//////wA/j/////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4H/////gAAAAAAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////////////////4H//////AAQP/////////////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgf////+AAAAAAAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////////////////gP/////+AACf////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHB/////8AAAAAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////////////////////A//////5gAR/////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcD/////gAAAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////+B//////uADAP////////////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4D////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////////////////4D//////4AcAAoAD////////////////////////4EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgH////wAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////wP//////AD4AAAAH////////////////////////A4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAP////AAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////////////A//////8AfgAAAAf///////////////////////wHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOAf///8AAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////+A//////9//AAAAA///////////////////////+AcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcA////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////////////4B/////////gAAAA///////////////////////wDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYB////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////////////////////////gD/////////gAAAB//////////////////////8APAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAD///8AAAAAAB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////+AP/////////AAAAD//////////////////////gA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///wAAAAAB7/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////+Af////////+AAAAA////////////////////7gADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///AAAAAAOH/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////////////////////////8B/////////8AAAAf/////////5//////////gAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAA///8AAAAAAgB/gAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////4H/////////wAAAB/////////+H/////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAD///wAAAAAAIA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////gf////////+AAAAD/f//////gAf///////P8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///gAAB/gAAAfgAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////////////B/////////wAAAAH5//////4AA///////wOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAA///+AAAf+AAAB/gAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////8D////////+AAAAAOH//////gAD//////+AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///8AAB/wAAAA/gAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////////////wH////////4AAAAAAf/////+AAH//////gDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///4AAH+AAAAD/gAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AP///////+AAAAAAB//////wAAP/////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAA////wAA/4AAAAQAMoAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AP///////wAAAAAAH/////+AAAP/////wB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAB////AAD/gAAAAAAf4AAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////wA////////AAAAAAAf/////AAAA/////+APgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAD///+AAf+AAAAAAB/4AAAAAAAAAAAAAAAAAAAAAAAAH/////////////////////////AB///////8AAAAAAB/////4AAAD/////4B+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///8AD/4AAAAAAD/4AAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////+AH///////AAAAAAAH/////gAAAD/////gHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///8D/+AAAADAP/7hwAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////8AP//////4AAAAAAAf////8AAAAP////+AOAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////8AAAAPgAMAHgAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////4A///////gAAAAAAA/////AAAAAf////+AAAAAAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////////////wB//////wAAAAAAAD////4AAAAB/////4AAAAAA+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////gD/////+AAAAAAAAP////AAAAAH/////wAAAAAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAD/////////////////////////+AH/////4AAAAAAAA////wAAAAAf/////gAAAAAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////////////4Af////gAAAAAAAAB////AAAAAD+f////AAAAAA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////////////////////wA////4AAAAAAAAAH///4AAAAAPx////+AAAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/h//gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////////////////////AD////AAAAAAAAAAf//+AAAAAA8D////8AAAAAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////////////8Af///8AAAAAAAAAA///AAAAAAAAP////4AAAAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////8B////AAAAAAAAAAD//8AAAAAAAA/////wAAAAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////////////////////8D///gAAAAAAAAAAH//wAAAAAAAD/////AAAAAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///4AAAAAAAAAAgAAAAAAAAAAAAAAAAAAAB///////////////////////////4P//wAAAAAAAAAAAf//AAAAAAAAP////8AAAAAsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////wf/+AAAAAAAAAAAA//8AAAAAAAAf////4AAAABzAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////h//AAAAAAAAAAAAD//wAAAAAAAB/////gAAAADdQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////////////////H/gAAAAAAAAAAAAP//AAAAAAAAD////+AAAAAAsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADf/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////+fgAAAAAAAAAAAAAf/8AAAAACAAPH///4AAAABgQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////88AAAAAAAAAAAAAB//wAAAAAAAAcf///gAAAADAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////4AAAAMAAAAAAAAAH//AAAAAAAADwP//+AAAAAJFwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/AAAAAHIAAAAAAAAAAAAAAAAAAAAAAAAB////////////////////////////gAAAAAAAAAAAAAAP/4AAAAAAAAPAP//4AAAAEArgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAA4gAAAAAAAAAAAAAAAAAAAAAAAAA///////////////////////////8AAAMAAAAAAAAAAAf/gAAAAAQAA8Af//gAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfwAAAAODwAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////4AAHgAAAAAAAAAAB/+AAAAAAAABgB//8AAAAABwYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAH8/wAAAAAAAAAAAAAAAAAAAAAAAAH///////////////////////////wA/+AAAAAAAAAAAD/4AAAAAAAAGAF//gAAAAAHDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD8AAAD///AAGQAAAAAAAAAAAAAAAAAAAAAP///////////////////////////g//4AAAAAAAAAAAP/gAAAAAAAA4AH/4AAAABAakAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP4AAAf/f/8HxAAAAAAAAAAAAAAAAAAAAAAf//////////////////////////////gAAAAAAAAAAA/+AAAAAAAADAAH8AAAAAEAaQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAB/5////gAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////+AAAAAAAAAAAB/gAAAAAAAAMAAHgAAAAAgB0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfgAAH/j////wAAAAAAAAAAAAAAAAAAAAAB//////////////////////////////4AAAAAAAAAAAH+IAAAAAAAAwAA+AAAAAEAOwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfA+A//P////gAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////AAAAAAAAAAAAfwwAAAAAAADgADwAAAAAgAYGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9PeH//////+AAAAAAAAAAAAAAAAAAAAAAP/////////////////////////////8AAAAAAAAAAAA+HAAAAAAAAPAAMAAAAAMAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/4c///////6AAAAAAAAAAAAAAAAAAAAAA//////////////////////////////gAAAAAAAAAAADweAAAAAAAB8AAgAAAAAAABHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC+A7///////+AAAAAAAAAAAAAAAAAAAAAB/////////////////////////////+AAAAAAAAAAAAHB8AAAAAAAD4AAAAAAAAAAP+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8H////////8AAAAAAAAAAAAAAAAAAAAAH/////////////////////////////wAAAAAAAAAAAAAHwAAAAAAADgAAAAAAAAAD/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwP////////4AAAAAAAAAAAAAAAAAAAAAP/////////////////////////////AAAAAAAAAAAAAAfgAAAAAAAPAAAAAAAAAASfwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAP////////////////////////////4AAAAAAAAAAAAAB+AAAAAAAAcAAAAAAAAABB/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////AAAAAAAAAAAAAAAAAAAAAAf////////////////////////////AAAAAAAAAAAAAAH4AAAAAAAA+AAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAf///////////////////////////8AAAAAAAAAAAAAAPAAAAAAAAD8AAAAAAHAAQeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////+AAAAAAAAAAAAAAAAAAAAAA/////8Af////////////////////gAAAAAAAAAAAAAA4AAAAAAAAH4AAAAAA+AAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////AAAAAAAAAAAAAAAAAAAAA/////gA////////////////////+AAAAAAAAAAAAAAAAAAAAAAAAfwAAAAAD+AAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////gAAAAAAAAAAAAAAAAAAAB////gAB////////////////////wAAAAAAAAAAAAAAAAAAAAAGAB/gAAAAA/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////gAAAAAAAAAAAAAAAAAAAD/wHwAAH////////////////////AAAAAAAAAAAAAAAAAAAAAAfwD/AAAAAD/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////AAAAAAAAAAAAAAAAAAAAD4AAAAAP///////////////////4AAAAAAAAAAAAAAAAAAAAAA/gP8AAAAA/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////+AAAAAAAAAAAAAAAAAAAACAAAAAAcH//////////////////AAAAAAAAAAAAAAAAAAAAAAB+A/wAAAAP/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////4AAAAAAAAAAAAAAAAAAAAAAD8D/AAAAA/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////AAAAAAAAAAAAAAAAAAAAAAAH4H8AAAAH/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAI/////////////////4AAAAAAAAAAAAAAAAAAAAAAAP4PwAAAA//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////gAAAAAAAAAAAAAAAAAAAAAAAfw/AAAAP/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////4AAAAAAAAAAAAAAAAAAAAAAAw/h+AAAH//4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////AAAAAAAAAAAAAAAAAAAAAAAAD/D8AAA///wAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAD////////////////wAAAAAAAAAAAAAAAAAAAAAAAAD/jwABD//+AAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////+AAAAAAAAAAAAAAAAAAAAAAAAAH/DgAPv//8AABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAB////////////////wAAAAAAAAAAAAAAAAAAAAAAAAEf/AAA////8CAMDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////////////8AAAAAAAAAAAAAAAAAAAAAAAAAQ/+EAD////wf9gGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////gAAAAAAAAAAAAAAAAAAAAAAAAAD/8AAP///4H/8AcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////uAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAH/4AA////AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAA//////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAH///////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAP/kAD///8AAAAEBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAA///////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAf8AAH///wAAAAgAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAf//////////////3gAAAAAAAAAAAAAAAAAAAAAAAAAH///////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAB/4AAf///AweAAAH+CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////+AAAAAAAAAAAAAAAAAAAAAAAAAABD/4AAf//wHngAAA/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////wAAAAAAAAAAAAAAAAAAAAAAAAA///////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAEP/iAB//+Af8gAwAfwBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////gAAAAAAAAAAAAAAAAAAAAAAAAD///////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAf/cAH//4B/AIABh+APgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAH//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAB/8QAf//wH8AAAAAMD/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////////////////74AAAAAAAAAAAAAAAAAAAAAAAAP/////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAD//jB//+A/4AAAAD4f/4AAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////////////4AAAAAAAAAAAAAAAAAAAAAAAf/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/4MBf/4DzwAA/g/j//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////////////4AAAAAAAAAAAAAAAAAAAAAAA//////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/gAAp/APPADxXB/f//+AAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////wAAAAAAAAAAAAAAAAAAAAAAB/////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAf+AAAA6AM8AGAEDf///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////gAAAAAAAAAAAAAAAAAAAAAAD/////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/4AAACAAw4AAAAIf////AAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////////////////////AAAAAAAAAAAAAAAAAAAAAAAH////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/gAAAAADDwAAAAA////+AABoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////////////////AAAAAAAAAAAAAAAAAAAAAAAP////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+AAAAAAMLAAAAAAP///8AAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////////wAAAAAAAAAAAAAAAAAAAAAA////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4AAAAAAwMAAAAAAH///4AAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////wAAAAAAAAAAAAAAAAAAAAAB////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPgAAAAADAQAAAAAAP///gAnAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////////AAAAAAAAAAAAAAAAAAAAAAH////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAIAf///g/4AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////8AAAAAAAAAAAAAAAAAAAAAAf///////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHwAAAAAAAAAAAAgA////wcABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////////4AAAAAAAAAAAAAAAAAAAAAA////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf4EAAAAAAAAAAGAD////gAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////////gAAAAAAAAAAAAAAAAAAAAAD////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC/8+AAAAAAAAAAAAP///wAAAJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////////////////////+AAAAAAAAAAAAAAAAAAAAAAH////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///gAAAAAAAAAAAf///AAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////4AAAAAAAAAAAAAAAAAAAAAAf///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//4AAAAAAAAQAAH///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////gAAAAAAAAAAAAAAAAAAAAAB////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/+AAAAAEABAAA//+H8AAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////////////////////+AAAAAAAAAAAAAAAAAAAAAAD////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//kQAFIAAAAADj/wD4AAAAhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////////////////////wAAAAAAAAAAAAAAAAAAAAAAP///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAm+5/gPgAAAAAD/APwAAABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////AAAAAAAAAAAAAAAAAAAAAAB////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4AAB4AAAAAAP8AfAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////////4AAAAAAAAAAAAAAAAAAAAAAH////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAAAAAAABAA/AAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////////////////////AAAAAAAAAAAAAAAAAAAAAAAP///////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgDgAAAAAAAAAB/IAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////8AAAAAAAAAAAAAAAAAAAAAAA////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAMAAAAAAAAAAD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////gAAAAAAAAAAAAAAAAAAAAAAB////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////////////4AAAAAAAAAAAAAAAAAAAAAAAH////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////////////////AAAAAAAAAAAAAAAAAAAAAAAAf///////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////8AAAAAAAAAAAAAAAAAAAAAAAB////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcwAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////gAAAAAAAAAAAAAAAAAAAAAAAH////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADhwAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////+AAAAAAAAAAAAAAAAAAAAAAAAf///////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH9AAB4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////wAAAAAAAAAAAAAAAAAAAAAAAD////////////8AAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//gAHwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////+AAAAAAAAAAAAAAAAAAAAAAAAf////////////gAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//+AAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////gAAAAAAAAAAAAAAAAAAAAAAAD////////////+AAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//gAB8AAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////////////+AAAAAAAAAAAAAAAAAAAAAAAAP////////////4AAAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//8AAHwAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////4AAAAAAAAAAAAAAAAAAAAAAAB/////////////gAAD+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQH//6AA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////gAAAAAAAAAAAAAAAAAAAAAAAH/////////////AAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHg///AAB+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////+AAAAAAAAAAAAAAAAAAAAAAAAf////////////8AAA/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/B//4AAH/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////////////4AAAAAAAAAAAAAAAAAAAAAAAB/////////////wAAH+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/v//gAAf+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////gAAAAAAAAAAAAAAAAAAAAAAAP/////////////AAA/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////gAB/4AAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////+AAAAAAAAAAAAAAAAAAAAAAAA/////////////4AAP+gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////AAP/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////////////////4AAAAAAAAAAAAAAAAAAAAAAAD/////////////AAH/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////AA//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////////////////gAAAAAAAAAAAAAAAAAAAAAAAP////////////8AD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AD/8AAAAAAAAAAgAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////////+AAAAAAAAAAAAAAAAAAAAAAAA/////////////AAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE//////+AP/wAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////////////4AAAAAAAAAAAAAAAAAAAAAAAH////////////4AA//4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA7///////B//gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////////////AAAAAAAAAAAAAAAAAAAAAAAAf///////////8AAH//gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////+H/+AAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////////+AAAAAAAAAAAAAAAAAAAAAAAB////////////AAAf/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////8AAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////////gAAAAAAAAAAAAAAAAAAAAAAAD///////////4AAB//4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////gAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////+AAAAAAAAAAAAAAAAAAAAAAAAP///////////AAAH//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////4AAAAAAAAAAAAAAAAAAAAAAAAf//////////4AAAP/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////gAAAAAAAAAAAAAAAAAAAAAAAA//////////+AAAA//gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////+AAAAAAAAAAAAAAAAAAAAAAAAD//////////4AAAD/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////wAAAAAAAAAAAAAAAAAAAAAAAAH/////////+AAAAP/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////AAAAAAAAAAAAAAAAAAAAAAAAAf/////////4AAAA//gAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////4AAAAAAAAAAAAAAAAAAAAAAAAA//////////gAAAH/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////////gAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////AAAAAAAAAAAAAAAAAAAAAAAAAD//////////AAAAf/wAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////////////AAAAAAAMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////4AAAAAAAAAAAAAAAAAAAAAAAAAH/////////8AAAD//AAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////////////+AAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////gAAAAAAAAAAAAAAAAAAAAAAAAAP/////////wAAAP/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////4AAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////+AAAAAAAAAAAAAAAAAAAAAAAAAA//////////gAAB//gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL////////////////gAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////gAAAAAAAAAAAAAAAAAAAAAAAAAB/////////+AAAH/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////gAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAH/////////4AAAf/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////gAAA//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////+AAAD/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////4AAAP/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////gAAA/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////8AAAD/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////gAAAH/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////wAAAAP4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////8AAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////kAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////AH/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////gAB/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///+AAAA////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////gAAAH////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///4AAAAH+//////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAAAAPz//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//hAAAAAAcf/////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////f/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/wAAAAAABh//////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/////8P8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAGE/////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfAAAAAAAAAz/////4AAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////AAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYP////4AAAAAAAAAAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////gAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB////+AAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD////4AAAAAAAAAAAkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////AAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////8AAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///+AAAAAAAAAAAAfHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/5+AAAAAAAAAAAAB/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPDwAAAAAAAAAAAAH/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAA/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAPgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAA+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///58AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4MAAAAAAAAAAAwOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/wAAAAAAAAAAH5wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADf//+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/AAAAAAAAAAAfgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZ///4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf8AAAAAAAAAAH+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABn///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/gAAAAAAAAAAfwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGf//+YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+AAAAAAAAAAD+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZ///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPoAAAAAAAAAAfwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAH+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABP///AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA3//+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9///4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf///gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH//gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAX/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/8AAABvAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN//wAAANwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAX//gAABIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAe/oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfb8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbPgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8PgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAX9/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH7/AAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF74AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADP7gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADD4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/iAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+AAAAAAAAAAAAAAAAAAAAAAcAAAD4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfsgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/+AAAAAAAAAAAAAAAAAAAAA//4AB/4AAAAAAA//OAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAF8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB///AAAAAAAAAAAAAAAA/7//////gH/+AAAAPAH////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAafAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADD//wAAAAAAAAAAAAAB/////////////gAAH//gf/////mAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADv4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMD////wAAAAAAAAAAB///////////////f////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+////////AAAAAAAB/////////////////////////////zwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////8AAAAH///////////////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf////////////4AAAH////////////////////////////////AAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgAAf/////////////AAAA///////////////////////////////////zwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH4A/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAAH/////////////8AAAH////////////////////////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABPx///AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAf/////////////AAAP//////////////////////////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYA/n//4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAH//n/////////////8AAx////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgB/P//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAD/////////////////wAf////////////////////////////////////////+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+f/+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/gf/84HGAAf//////////////////gD/////////////////////////////////////////+YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH8//+AAAAAAAAAAAAAAAAAAAAAAAAANwAAAD///////m/8B///////////////////+A/////////////////////////////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/z//8AAAAAAAAAAAAAAAAAAAAAAABw+AAAf///////////////////////////////gH/////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC///P//QAAAAAAAAAAAAAAAAAAAAAACfj///P////////////////////////////////A//////////////////////////////////////////////+gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMawAAAAAAAAAPoP8P/8AAAAAAAAAAAAAAAAAAAAAAAB/////////////////////////////////////wf//////////////////////////////////////////////9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//QAAAAAAAAAAHfB//+AAAAAAAAAAAAAAAAAAAAAAAP/////////////////////////////////////////////////////////////////////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwAABgAAAAA8AB/gP//wAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4AAAADTgAAAHAEAAH///wAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////////////////////////////////////////////////4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAB///////3gALyDwF////ygAAAAAAAAAAAAAAAAAAAA///////////////////////////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+AAAAAAAAAAHA///////+A/+DP/////4AAAAAAAAAAAAAAAAAAAAH//////////////////////////////////////////////////////////////////////////////////////gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPh/YGHAAAAAD///////////////////AAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAgAHwGAeDwAAAH//////////////////+AAAAAAAAAAAAAAAAAAAAHP/////////////////////////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAC8AABwA////8PAAAAB//////////////////AAAAAAAAAAAAAAAAAAAAB/////////////////////////////////////////////////////////////////////////////////////4gAAAAAAAAAAAAAAAAAAAAAAAAAAB////////////AAAAAB/////////////////AAAAAAAAAAAAAAAAAAAAAf/////////////////////////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAf///////////////////////////////////4AAAAAAAAAAAAAAAAAAAAB/////////////////////////////////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAB/////////////////////////////////////4AAAAAAAAAAAAAAAAAAB////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAACD////////////////////////////////v////AAAAAAAAAAAAAAAAAAAP/////////////////////////////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAB5////////////////////////////////wH//4AAAAAAAAAAAAAAAAAAB//////////////////////////////////////////////////////////////////////////////////////////+AAAAAAAAAAAAAAAAAAAAAAiAf///////////////////////////////8AAAAAAAAAAAAAAAAAAAAAB///////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAJ+AAsD////////////////////////////////8AAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////////////////////////////////////////////4AgAAAAAAAAAAAAAAAB///AP//////////////////////////////////+AAAAAAAAAAAAAAAAAAP/////////////////////////////////////////////////////////////////////////////////////////////wH8AAAAAAAAAAAAAAAP////////////////////////////////////B//8AAAAAAAAAAAD8AAAAH//////////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAACD///////////////////////////////////8AAAAAAAAAAAAAH//gAAA//////////////////////////////////////////////////////////////////////////////////////////////+IYAAAAAAAAAAAAAAAAAP/////////////////////////////////B//AAAAcAAAAAAAB//+AAAP///////////////////////////////////////////////////////////////////////////////////////////////iAAAAAAAAAAAAAA+AAAf/////////////////////////////////wAAAAB/AAAAAAAAH//8AAAH/////////////////////////////////////////////////////////////////////////////////////////////4AAAAAAAAAAAAAAAP/gAAA/////////////////////////////////5/4AA/gAAAAAAAAf//4AAAAH///////////////////////////////////////////////////////////////////////////////////////////gAAAAAAAAAAAAAAAAH/8AAAH//////////////////////////////////8ABwAAAAAAAAD///wAAAAAf/////////////////////////////////////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////+AAAAAAAAAAAB///8AAAAAAH/////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAA///////////////////////////////////AAAAAAAAAAH////AAAAAAP/////////////////////////////////////////////////////////////////////////////////////////4AAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////+AAAAAAAAAA//gAAAAAA////////////////////////////////////////////////////////////////////////////////////////////+AAAAAAAAAAAAAAAAAAAADgAf////////////////////////////////////H4AAAAAAAAAAAAAH//////////////////////////////////////////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAA//////////////////////////////////////////4AAAAAAAAAAAf///////////////////////////////////////////////////////////////////////////////////////////////4AAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////+AAAAAAAAAAH////////////////////////////////////////////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAH/////////////////////////////////////////AAAAAAD//4B//////////////////////////////////////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAH/////////////////////////////////////////+AAAD////B//////////////////////////////////////////////////////////////////////////////////////////////////f4AAAAAAAAAAAAAAAAAAH//////////////////////////////////////////8AAD/////////////////////////////////////////////////////////////////////////////////////////////////////////+AAAAAAAAAAAAAAAA/////////////////////////////////////////////8AD///////////////////////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAP////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAA//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+MAAAAAAAAAAAP////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////z////AAAAAP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////AAAAAAAP////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wAAAAAH//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////w==";
+window.__sky={B,cam,S,flyTo,lockOrbit,arrival,scr,setTime,Music,JUMPS};
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
