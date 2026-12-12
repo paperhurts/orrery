@@ -109,6 +109,7 @@ body{font-family:var(--mono);font-size:12px;line-height:1.45;-webkit-user-select
 .tp-ticks{display:flex;justify-content:space-between;color:var(--dim);font-size:10px;letter-spacing:.08em;margin-top:-8px}
 .tp-jumps{display:flex;flex-wrap:wrap;gap:6px}
 .tp-note{margin:0;color:var(--dim);font-family:var(--display);font-style:italic;font-size:14px}
+.tp-note a{color:var(--dim);margin-left:.4em;text-underline-offset:2px}
 #fail{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;font-family:var(--display);font-size:20px}
 @media (prefers-reduced-motion:reduce){#rate.live .dot{animation:none}}
 @media (max-height:480px){#fact{display:none}#name{font-size:30px}.scrim.top{height:150px}}
@@ -159,7 +160,7 @@ body{font-family:var(--mono);font-size:12px;line-height:1.45;-webkit-user-select
   <input id="speed" type="range" min="0" max="13" step="1" value="7" aria-label="How fast time runs">
   <div class="tp-ticks"><span>backward</span><span>forward</span></div>
   <div class="tp-jumps" id="jumps"></div>
-  <p class="tp-note">Positions hold from 1800 to 2050.</p>
+  <p class="tp-note">Positions hold from 1800 to 2050. <a href="https://toys.paperhurts.com/" title="toys.paperhurts.com">more toys</a></p>
 </section>
 <div id="fail">This needs WebGL 2, which this browser did not provide.</div>
 
