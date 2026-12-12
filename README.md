@@ -2,7 +2,7 @@
 
 A fly-through of the solar system as it is right now, in one HTML file.
 
-**Live:** https://paperhurts.dev/orrery/
+**Live:** https://toys.paperhurts.com/orrery/
 
 ## What it does
 
@@ -34,3 +34,12 @@ Dates outside 1800 to 2050 are clamped, because the planetary elements stop bein
 
 - Tested in headless Chrome at phone size. Frame rate on a real phone is unmeasured; the renderer lowers its resolution if frames run slow.
 - On an iPhone, the ringer switch on silent mutes the music.
+
+## Publishing
+
+Merging to `main` does not publish by itself. The toys site rebuilds daily and picks up `main` then; to
+publish now, run:
+
+```
+gh workflow run deploy.yml -R paperhurts/toys
+```
