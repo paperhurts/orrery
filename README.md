@@ -11,6 +11,7 @@ A fly-through of the solar system as it is right now, in one HTML file.
 - **Light distance.** Every world in view is tagged with how long light takes to reach you from it. Each trip gives the gap in distance, light-time, and light-years.
 - **Time.** Tap the clock for a date picker, a speed slider (one year per second, in either direction), and jumps to a few events.
 - **Eclipses.** Worlds cast shadows on each other, so solar and lunar eclipses happen on the right dates, and Jupiter's moons drop shadows on its clouds.
+- **Ambient.** `?ambient` in the address, or the Ambient button, clears the screen and tours by itself: a minute or so at each world, turning slowly round it, then an unhurried flight to the next, with only the world's name coming up as it arrives. Tap for the music; double-tap, or Escape, brings the instruments back. The screen is kept awake while it runs.
 - **Music.** Each world drones on its own orbital period, raised by whole octaves until it can be heard. Earth's year is 136.1 Hz, 32 octaves up. Tuned in just intonation.
 
 ## How it works
